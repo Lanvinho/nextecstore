@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="bgg858" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(53 .5 .5)">
+      <stop offset="0" stop-color="#070c16"/>
+      <stop offset=".55" stop-color="#0b1424"/>
+      <stop offset="1" stop-color="#101d33"/>
+    </linearGradient>
+    <radialGradient id="halog858" cx=".72" cy=".18" r=".85">
+      <stop offset="0" stop-color="#7c6cff" stop-opacity=".32"/>
+      <stop offset=".45" stop-color="#7c6cff" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#7c6cff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metalg858" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3c4c66"/>
+      <stop offset=".35" stop-color="#1a2538"/>
+      <stop offset=".7" stop-color="#2a3850"/>
+      <stop offset="1" stop-color="#111a2b"/>
+    </linearGradient>
+    <linearGradient id="screeng858" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c6cff" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#0f1e3a"/>
+      <stop offset="1" stop-color="#070d18"/>
+    </linearGradient>
+    <linearGradient id="glossg858" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="specg858" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#7c6cff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#7c6cff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurg858" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <filter id="softg858" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <pattern id="gridg858" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity=".035"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgg858)"/>
+  <rect width="800" height="600" fill="url(#gridg858)"/>
+  <rect width="800" height="600" fill="url(#halog858)"/>
+  <g transform="translate(400 300) scale(1.14) translate(-400 -300)"><ellipse cx="400" cy="498" rx="190" ry="22" fill="#000" opacity=".5" filter="url(#sh858)"/><g transform="translate(400 282) scale(1.3) translate(-400 -287)">
+  <g>
+    <rect x="160" y="90" width="480" height="290" rx="12" fill="#0b1322" stroke="#33445f" stroke-width="2"/>
+    <rect x="172" y="102" width="456" height="254" rx="4" fill="url(#screen858)"/>
+    <circle cx="530" cy="150" r="120" fill="#7c6cff" opacity=".22" filter="url(#blur858)"/>
+    <path d="M180 300 Q 310 120 620 260" stroke="#ffffff" stroke-opacity=".3" fill="none" stroke-width="2.4"/>
+    <path d="M180 330 Q 340 190 620 300" stroke="#ffffff" stroke-opacity=".12" fill="none" stroke-width="1.6"/>
+    <text x="200" y="220" fill="#fff" fill-opacity=".55" font-family="Segoe UI, sans-serif" font-size="12" letter-spacing="4">NOVATECH DISPLAY</text>
+    <rect x="172" y="102" width="456" height="254" rx="4" fill="url(#gloss858)" opacity=".4"/>
+    <path d="M374 380 L426 380 L434 466 L366 466 Z" fill="url(#metal858)" stroke="#374963" stroke-width="1.2"/>
+    <path d="M310 470 Q 400 456 490 470 L474 484 L326 484 Z" fill="#1a2638" stroke="#364863"/>
+    <circle cx="400" cy="376" r="3" fill="#7c6cff"/>
+  </g></g></g>
+</svg>

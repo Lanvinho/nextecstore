@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mon compte — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div id="accountRoot">
+      <div class="skeleton" style="height:320px;margin-block:2rem"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, toast, dateFr, userInitials } from '/assets/js/app.js';
+
+    const root = document.getElementById('accountRoot');
+
+    function statusBadge(order) {
+      const tone = { delivered: 'success', shipped: 'primary', preparing: 'info', paid: 'info', pending: 'warning', cancelled: 'danger', refunded: 'muted' }[order.status] || 'muted';
+      return `<span class="badge badge-${tone}">${esc(order.statusLabel)}</span>`;
+    }
+
+    async function boot() {
+      await mountChrome();
+      if (!state.user) {
+        root.innerHTML = `<div class="auth-shell"><div class="card card-pad auth-card center">
+          <span class="icon-tile" style="width:56px;height:56px;margin:0 auto 1rem">${icon('user')}</span>
+          <h1>Connectez-vous pour accéder à votre compte</h1>
+          <p class="muted">Suivez vos commandes et retrouvez vos informations.</p>
+          <div class="wrap" style="justify-content:center">
+            <a class="btn btn-primary" href="/connexion?next=/compte">Se connecter</a>
+            <a class="btn btn-ghost" href="/inscription">Créer un compte</a>
+          </div>
+        </div></div>`;
+        return;
+      }
+
+      const user = state.user;
+      const orders = await api.get('/api/orders/mine');
+      const spent = orders.filter((o) => !['cancelled', 'refunded'].includes(o.status)).reduce((s, o) => s + o.total, 0);
+
+      root.innerHTML = `
+      <div class="account-hero">
+        <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Mon compte</span></div>
+        ${user.role === 'admin' ? `<div class="admin-banner">${icon('shield')} Vous êtes administrateur. <a href="/admin" style="color:var(--primary);font-weight:600">Ouvrir le tableau de bord</a></div>` : ''}
+      </div>
+      <div class="account-layout" style="margin-bottom:3rem">
+        <aside class="panel card-pad profile-card">
+          <div class="row" style="gap:.8rem">
+            <div class="avatar-lg">${esc(userInitials(user))}</div>
+            <div>
+              <h2 style="margin:0;font-size:1.1rem">${esc(user.firstName)} ${esc(user.lastName)}</h2>
+              <div class="muted" style="font-size:.84rem">${esc(user.email)}</div>
+            </div>
+          </div>
+          <div class="summary-row" style="margin-top:1.2rem"><span>Commandes</span><span>${orders.length}</span></div>
+          <div class="summary-row"><span>Total dépensé</span><span>${euros(spent)}</span></div>
+          <div class="summary-row"><span>Membre depuis</span><span>${dateFr(user.createdAt)}</span></div>
+          <button class="btn btn-ghost btn-block btn-sm" type="button" id="logoutBtn" style="margin-top:1.24rem">${icon('logout')} Se déconnecter</button>
+        </aside>
+
+        <div>
+          <div class="between" style="margin-bottom:1rem">
+            <h2 class="section-title" style="margin:0">Mes commandes</h2>
+            <a class="btn btn-ghost btn-sm" href="/catalogue">Nouvel achat</a>
+          </div>
+          ${orders.length ? orders.map((o) => `
+            <article class="order-card">
+              <div class="head">
+                <div>
+                  <strong style="font-family:var(--mono)">${esc(o.number)}</strong>
+                  <div class="muted" style="font-size:.8rem">${dateFr(o.createdAt, { time: true })} · ${o.items.length} article${o.items.length > 1 ? 's' : ''}</div>
+                </div>
+                <div class="row">
+                  ${statusBadge(o)}
+                  <strong>${euros(o.total)}</strong>
+                </div>
+              </div>
+              <div class="thumbs">${o.items.map((i) => `<img src="${esc(i.image)}" alt="${esc(i.name)}" title="${esc(i.name)}">`).join('')}</div>
+              <div class="row" style="flex-wrap:wrap">
+                <span class="muted" style="font-size:.84rem">${esc(o.items.map((i) => i.name).join(', '))}</span>
+                <a class="btn btn-ghost btn-sm" style="margin-left:auto" href="/suivi?number=${encodeURIComponent(o.number)}&email=${encodeURIComponent(o.email)}">Suivre</a>
+              </div>
+            </article>`).join('') : `<div class="empty-state">${icon('cart')}<h3>Aucune commande pour le moment</h3><p class="muted">Votre première configuration vous attend.</p><a class="btn btn-primary" href="/catalogue">Découvrir la boutique</a></div>`}
+        </div>
+      </div>`;
+
+      document.getElementById('logoutBtn').addEventListener('click', async () => {
+        await api.post('/api/auth/logout');
+        toast('Vous êtes déconnecté.', 'info');
+        location.href = '/';
+      });
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="auth-shell container">
+    <div class="card card-pad auth-card">
+      <div class="auth-tabs">
+        <a class="active" href="/connexion">Connexion</a>
+        <a href="/inscription">Créer un compte</a>
+      </div>
+      <span class="eyebrow">Bon retour</span>
+      <h1 style="margin-top:.4rem">Connectez-vous à votre compte</h1>
+      <p class="muted">Retrouvez vos commandes, votre suivi et vos adresses enregistrées.</p>
+      <form id="loginForm" novalidate>
+        <div class="field">
+          <label for="email">Adresse e-mail</label>
+          <input class="input" id="email" name="email" type="email" required autocomplete="email" placeholder="vous@exemple.fr">
+          <span class="field-error" data-error="email"></span>
+        </div>
+        <div class="field">
+          <label for="password">Mot de passe</label>
+          <input class="input" id="password" name="password" type="password" required autocomplete="current-password" minlength="8">
+          <span class="field-error" data-error="password"></span>
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit" id="loginBtn">Se connecter</button>
+      </form>
+      <div class="demo-hint">
+        <b>Comptes de démonstration</b><br>
+        Admin : <code>admin@novatech.fr</code> / <code>Admin1234!</code><br>
+        Client : <code>demo@novatech.fr</code> / <code>Demo1234!</code>
+        <div class="wrap" style="margin-top:.6rem">
+          <button class="btn btn-ghost btn-sm" type="button" data-fill="admin@novatech.fr|Admin1234!">Remplir admin</button>
+          <button class="btn btn-ghost btn-sm" type="button" data-fill="demo@novatech.fr|Demo1234!">Remplir client</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, mountChrome, toast, clearFieldErrors, showFieldErrors } from '/assets/js/app.js';
+
+    const next = new URLSearchParams(location.search).get('next') || '/compte';
+
+    document.querySelectorAll('[data-fill]').forEach((btn) => btn.addEventListener('click', () => {
+      const [email, password] = btn.dataset.fill.split('|');
+      document.getElementById('email').value = email;
+      document.getElementById('password').value = password;
+    }));
+
+    document.getElementById('loginForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      clearFieldErrors(form);
+      const btn = document.getElementById('loginBtn');
+      btn.classList.add('is-disabled');
+      btn.innerHTML = '<span class="spinner"></span> Connexion…';
+      try {
+        const { user } = await api.post('/api/auth/login', Object.fromEntries(new FormData(form).entries()));
+        toast(`Bienvenue ${user.firstName} !`, 'success');
+        location.href = user.role === 'admin' && !new URLSearchParams(location.search).get('next') ? '/admin' : next;
+      } catch (err) {
+        showFieldErrors(form, err.fields);
+        toast(err.message, 'error');
+        btn.classList.remove('is-disabled');
+        btn.textContent = 'Se connecter';
+      }
+    });
+
+    mountChrome();
+  </script>
+</body>
+</html>

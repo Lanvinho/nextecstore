@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Configuration — NovaTech</title>
+  <meta name="description" content="Composez votre PC sur mesure : compatibilité vérifiée en temps réel, montage et tests inclus.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div class="page-head">
+      <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Configurateur</span></div>
+      <div class="section-head" style="margin-bottom:0">
+        <div>
+          <span class="eyebrow">Sur mesure</span>
+          <h1 class="section-title">Composez votre configuration</h1>
+          <p>Choisissez chaque composant : nous vérifions la compatibilité (socket, mémoire, alimentation, gabarit) à chaque clic.</p>
+        </div>
+        <div class="wrap">
+          <button class="btn btn-ghost" type="button" id="presetGaming">Preset gaming 1440p</button>
+          <button class="btn btn-ghost" type="button" id="presetCreator">Preset création</button>
+          <button class="btn btn-ghost" type="button" id="presetOffice">Preset bureautique</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="configRoot">
+      <div class="skeleton" style="height:520px"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, setCartCount, toast, state } from '/assets/js/app.js';
+
+    const root = document.getElementById('configRoot');
+    let roles = [];
+    let byRole = {};
+    let buildFee = 4900;
+    let selection = {};
+    let evaluation = null;
+
+    const PRESETS = {
+      presetGaming: { cpu: 'intel-i7-14700k', motherboard: 'asus-rog-strix-z790-a', gpu: 'nvidia-rtx-4070-super', ram: 'ram-32-ddr5', storage: 'ssd-2to', case: 'novatech-mesh-air', psu: 'psu-850-gold', cooling: 'aio-240', os: 'os-win11-home' },
+      presetCreator: { cpu: 'amd-ryzen-7-7800x3d', motherboard: 'msi-mag-b650-tomahawk', gpu: 'nvidia-rtx-4080-super', ram: 'ram-64-ddr5', storage: 'ssd-2to-gen5', case: 'lian-li-o11d', psu: 'psu-1000-platinum', cooling: 'aio-360', os: 'os-win11-pro' },
+      presetOffice: { cpu: 'intel-i5-14400f', motherboard: 'asus-prime-b760m-a', gpu: 'igpu', ram: 'ram-16-ddr5', storage: 'ssd-500', case: 'fractal-pop-mini', psu: 'psu-550-bronze', cooling: 'air-stock', os: 'os-win11-home' }
+    };
+
+    function priceRow(p) {
+      return p.price ? euros(p.price) : 'Inclus';
+    }
+
+    function render() {
+      root.innerHTML = `
+      <div class="config-layout">
+        <div>
+          <nav class="parts-rail" aria-label="Composants">
+            ${roles.map((r) => {
+              const chosen = evaluation?.selected?.[r.role];
+              return `<a href="#role-${r.role}" class="${chosen ? 'chosen' : ''}">${chosen ? '✓ ' : ''}${esc(r.label)}</a>`;
+            }).join('')}
+          </nav>
+          ${roles.map((r) => `
+            <section class="part-group" id="role-${r.role}">
+              <div class="between" style="margin-bottom:.7rem">
+                <h3 style="margin:0;font-size:1.05rem">${esc(r.label)}</h3>
+                <span class="muted" style="font-size:.82rem">${byRole[r.role].length} option${byRole[r.role].length > 1 ? 's' : ''}${evaluation?.warnings?.length ? '' : ''}</span>
+              </div>
+              <div class="part-options">
+                ${byRole[r.role].map((p) => {
+                  const selected = selection[r.role] === p.id;
+                  return `
+                  <div class="part-option ${selected ? 'selected' : ''}" tabindex="0" role="radio" aria-checked="${selected}" data-role="${r.role}" data-id="${p.id}">
+                    <span class="brand">${esc(p.brand)}</span>
+                    <span class="name">${esc(p.name)}</span>
+                    <span class="specs">${Object.values(p.specs).slice(0, 2).map(esc).join(' · ')}</span>
+                    <span class="price">${priceRow(p)}</span>
+                    <span class="check">${selected ? icon('check') : ''}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+            </section>`).join('')}
+        </div>
+
+        <aside class="summary card card-pad">
+          <div class="between">
+            <h3 style="margin:0">Votre configuration</h3>
+            <span class="tier-badge">${evaluation?.build?.tier || '—'}</span>
+          </div>
+          <p class="muted" style="font-size:.82rem;margin:.4rem 0 1rem">${evaluation?.build?.label || 'Sélectionnez vos composants'}</p>
+          <div style="display:grid;gap:.25rem">
+            ${roles.map((r) => {
+              const p = evaluation?.selected?.[r.role];
+              return `<div class="summary-row" style="font-size:.86rem;padding:.3rem 0"><span class="muted">${esc(r.label)}</span><span style="text-align:right;max-width:60%">${p ? esc(p.name) : '<span class="dim">non sélectionné</span>'}</span></div>`;
+            }).join('')}
+          </div>
+
+          <div class="alerts">
+            ${(evaluation?.errors || []).map((e) => `<div class="alert alert-error">${icon('close')}<span>${esc(e)}</span></div>`).join('')}
+            ${(evaluation?.warnings || []).map((e) => `<div class="alert alert-warning">${icon('bell')}<span>${esc(e)}</span></div>`).join('')}
+            ${evaluation && !evaluation.errors.length ? `<div class="alert alert-success">${icon('checkCircle')}<span>Configuration compatible !</span></div>` : ''}
+          </div>
+
+          <div class="summary-row" style="margin-top:1rem"><span>Composants</span><span>${euros(evaluation?.total || 0)}</span></div>
+          <div class="summary-row"><span>Montage & tests 24 h</span><span>${euros(buildFee)}</span></div>
+          <div class="summary-row total"><span>Total</span><span>${euros((evaluation?.total || 0) + buildFee)}</span></div>
+
+          <button class="btn btn-primary btn-block btn-lg" type="button" id="addBuild" ${evaluation && !evaluation.errors.length ? '' : 'disabled'} style="margin-top:1rem">
+            ${icon('cart')} Ajouter ma config au panier
+          </button>
+          <button class="btn btn-ghost btn-block" type="button" id="resetBuild" style="margin-top:.5rem">Réinitialiser</button>
+          <p class="muted" style="font-size:.78rem;margin-top:1rem">Montage dans nos ateliers de Paris, test de stabilité 24 h, installation du système et mise à jour des pilotes inclus.</p>
+        </aside>
+      </div>`;
+
+      root.querySelectorAll('[data-role]').forEach((el) => {
+        const choose = () => {
+          selection[el.dataset.role] = Number(el.dataset.id);
+          evaluate();
+        };
+        el.addEventListener('click', choose);
+        el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); } });
+      });
+
+      document.getElementById('addBuild').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.classList.add('is-disabled');
+        btn.innerHTML = '<span class="spinner"></span> Ajout…';
+        try {
+          const cart = await api.post('/api/cart/config', { parts: selection });
+          setCartCount(cart.count);
+          toast('Configuration ajoutée au panier !', 'success');
+          btn.innerHTML = `${icon('check')} Dans le panier — voir`;
+          btn.classList.remove('is-disabled');
+          btn.onclick = () => { location.href = '/panier'; };
+        } catch (err) {
+          toast(err.message, 'error');
+          btn.innerHTML = `${icon('cart')} Ajouter ma config au panier`;
+          btn.classList.remove('is-disabled');
+        }
+      });
+      document.getElementById('resetBuild').addEventListener('click', () => { selection = {}; evaluate(); });
+    }
+
+    async function evaluate() {
+      try {
+        evaluation = await api.post('/api/configurator/evaluate', { parts: selection });
+      } catch (err) {
+        toast(err.message, 'error');
+        return;
+      }
+      render();
+    }
+
+    function applyPreset(name) {
+      selection = {};
+      for (const [role, slug] of Object.entries(PRESETS[name])) {
+        const part = (byRole[role] || []).find((p) => p.slug === slug);
+        if (part) selection[role] = part.id;
+      }
+      toast('Preset appliqué, vérifiez la compatibilité.', 'info');
+      evaluate();
+    }
+
+    async function boot() {
+      await mountChrome();
+      const data = await api.get('/api/parts');
+      roles = data.roles;
+      byRole = data.byRole;
+      buildFee = data.buildFee;
+      for (const p of data.parts) {
+        const key = `last-${p.role}`;
+        if (!localStorage.getItem(key)) localStorage.setItem(key, String(p.id));
+      }
+      selection = Object.fromEntries(roles.map((r) => [r.role, Number(localStorage.getItem(`last-${r.role}`))]).filter(([, id]) => id));
+      render();
+      evaluate();
+      ['presetGaming', 'presetCreator', 'presetOffice'].forEach((id) => {
+        document.getElementById(id).addEventListener('click', () => applyPreset(id));
+      });
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

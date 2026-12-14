@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Suivi de commande — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div class="page-head">
+      <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Suivi de commande</span></div>
+      <h1 class="section-title">Où en est ma commande ?</h1>
+      <p class="muted">Saisissez votre numéro de commande (ex. <b>NVT-2025-1042</b>) et l’e-mail utilisé lors de l’achat.</p>
+    </div>
+
+    <form class="track-form card card-pad" id="trackForm" style="margin-bottom:1.5rem">
+      <input class="input" name="number" placeholder="Numéro de commande" required aria-label="Numéro de commande">
+      <input class="input" name="email" type="email" placeholder="Adresse e-mail" required aria-label="Adresse e-mail">
+      <button class="btn btn-primary" type="submit"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> Suivre</button>
+    </form>
+
+    <div id="trackRoot"></div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, toast, dateFr, state } from '/assets/js/app.js';
+
+    const STATUS_ICONS = { pending: 'clock', paid: 'creditCard', preparing: 'settings', shipped: 'truck', delivered: 'checkCircle', cancelled: 'close', refunded: 'refresh' };
+    const FLOW = [
+      { id: 'paid', label: 'Paiement confirmé' },
+      { id: 'preparing', label: 'En préparation' },
+      { id: 'shipped', label: 'Expédiée' },
+      { id: 'delivered', label: 'Livrée' }
+    ];
+
+    const form = document.getElementById('trackForm');
+    const root = document.getElementById('trackRoot');
+
+    function renderSteps(order) {
+      const idx = FLOW.findIndex((s) => s.id === order.status);
+      if (order.status === 'cancelled' || order.status === 'refunded') {
+        return `<div class="alert alert-warning">${icon('bell')} Cette commande est ${order.status === 'cancelled' ? 'annulée' : 'remboursée'}.</div>`;
+      }
+      return `<div class="timeline">${FLOW.map((s, i) => `
+        <div class="timeline-step ${i < idx ? 'done' : i === idx ? 'current' : ''}">
+          <div class="dot">${icon(i < idx ? 'check' : STATUS_ICONS[s.id])}</div>
+          <small>${s.label}</small>
+        </div>`).join('')}</div>`;
+    }
+
+    function renderOrder(order) {
+      root.innerHTML = `
+      <div class="card card-pad">
+        <div class="between" style="flex-wrap:wrap">
+          <div>
+            <span class="eyebrow">Commande</span>
+            <h2 style="margin:.3rem 0 0;font-family:var(--mono);font-size:1.3rem">${esc(order.number)}</h2>
+            <span class="muted" style="font-size:.84rem">Passée le ${dateFr(order.createdAt, { time: true })}</span>
+          </div>
+          <span class="badge badge-${order.status === 'delivered' ? 'success' : order.status === 'shipped' ? 'primary' : order.status === 'cancelled' ? 'danger' : 'info'}">${esc(order.statusLabel)}</span>
+        </div>
+        ${renderSteps(order)}
+        ${order.trackingNumber ? `<div class="alert alert-info">${icon('truck')} Numéro de suivi transporteur : <b>${esc(order.trackingNumber)}</b></div>` : ''}
+        <div class="order-summary-grid" style="margin-top:1.5rem">
+          <div>
+            <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Articles</h4>
+            ${order.items.map((i) => `
+              <div class="summary-item">
+                <img src="${esc(i.image)}" alt="">
+                <div><div style="font-weight:600">${esc(i.name)}</div><div class="dim" style="font-size:.78rem">${i.config ? 'Configuration sur mesure' : `Réf. ${esc(i.sku)}`}</div></div>
+                <span class="qty-badge">×${i.quantity}</span>
+              </div>`).join('')}
+            <div class="summary-row" style="margin-top:.8rem"><span>${esc(order.shippingLabel)}</span><span>${order.shipping ? euros(order.shipping) : 'Offerte'}</span></div>
+            ${order.discount ? `<div class="summary-row discount"><span>Remise ${esc(order.couponCode || '')}</span><span>-${euros(order.discount)}</span></div>` : ''}
+            <div class="summary-row total"><span>Total</span><span>${euros(order.total)}</span></div>
+          </div>
+          <div>
+            <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Historique</h4>
+            <ul class="events">
+              ${order.events.slice().reverse().map((e) => `<li>${icon(STATUS_ICONS[e.status] || 'checkCircle')}<div><strong>${esc(e.label)}</strong><div class="dim" style="font-size:.78rem">${dateFr(e.createdAt, { time: true })} — ${esc(e.message)}</div></div></li>`).join('')}
+            </ul>
+            <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);margin-top:1.2rem">Adresse</h4>
+            <p class="muted" style="font-size:.88rem;margin:0">${esc(order.firstName)} ${esc(order.lastName)}<br>${esc(order.address)}${order.address2 ? `<br>${esc(order.address2)}` : ''}<br>${esc(order.postalCode)} ${esc(order.city)}</p>
+          </div>
+        </div>
+      </div>`;
+    }
+
+    async function track(number, email) {
+      root.innerHTML = '<div class="skeleton" style="height:300px"></div>';
+      try {
+        const { order } = await api.get(`/api/orders/${encodeURIComponent(number)}?email=${encodeURIComponent(email || '')}`);
+        renderOrder(order);
+        return true;
+      } catch (err) {
+        root.innerHTML = `<div class="alert alert-error">${icon('bell')} ${esc(err.message)}</div>`;
+        toast(err.message, 'error');
+        return false;
+      }
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const data = Object.fromEntries(new FormData(form).entries());
+      const number = data.number.trim();
+      const email = data.email.trim();
+      const ok = await track(number, email);
+      history.replaceState(null, '', `/suivi?number=${encodeURIComponent(number)}${ok ? `&email=${encodeURIComponent(email)}` : ''}`);
+    });
+
+    async function boot() {
+      await mountChrome();
+      const params = new URLSearchParams(location.search);
+      const number = params.get('number');
+      const email = params.get('email') || '';
+      const showHint = () => {
+        root.innerHTML = `<div class="card card-pad" style="text-align:center;padding:2.5rem">
+          <h3>Le suivi en temps réel</h3>
+          <p class="muted" style="max-width:48ch;margin-inline:auto">Chaque étape de votre commande est enregistrée dans nos systèmes : préparation en atelier, expédition, puis livraison. Testez avec la commande <b>NVT-2025-1042</b> et l’e-mail <b>demo@novatech.fr</b>.</p>
+          <div id="myOrders" style="margin-top:.6rem"></div>
+        </div>`;
+      };
+      if (number) {
+        form.querySelector('[name="number"]').value = number;
+        form.querySelector('[name="email"]').value = email;
+        const ok = await track(number, email);
+        if (!ok) showHint();
+      }
+      // Commandes du client connecté : accès direct au suivi.
+      if (state.user) {
+        try {
+          const { items } = await api.get('/api/orders/mine');
+          const box = document.getElementById('myOrders');
+          if (box && items.length) {
+            box.innerHTML = `<p class="dim" style="font-size:.82rem;margin-bottom:.5rem">Vos dernières commandes :</p>${items.slice(0, 4).map((o) => `
+              <button type="button" class="chip" data-track="${esc(o.number)}" style="margin:.2rem">${esc(o.number)} · ${esc(o.statusLabel)}</button>`).join('')}`;
+            box.querySelectorAll('[data-track]').forEach((btn) => btn.addEventListener('click', () => {
+              form.querySelector('[name="number"]').value = btn.dataset.track;
+              form.querySelector('[name="email"]').value = state.user.email;
+              track(btn.dataset.track, state.user.email);
+            }));
+          }
+        } catch { /* silencieux */ }
+      }
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mentions légales — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+  <main class="container section">
+    <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Mentions légales</span></div>
+    <h1 class="section-title">Mentions légales</h1>
+    <div class="prose">
+      <p>NovaTech Store est un site de démonstration pédagogique. Aucune commande réelle n’est traitée, aucun paiement n’est débité.</p>
+      <h2>Éditeur</h2>
+      <p>NovaTech SAS — 24 rue de la Tech, 75011 Paris — RCS Paris 000 000 000 — capital social 50 000 €.<br>Directeur de la publication : la direction NovaTech.<br>Contact : <a href="mailto:bonjour@novatech.fr" style="color:var(--primary)">bonjour@novatech.fr</a> — 01 84 80 12 00.</p>
+      <h2>Hébergement</h2>
+      <p>Application auto-hébergée. Les données de démonstration sont stockées dans une base SQLite locale au projet.</p>
+      <h2>Données personnelles</h2>
+      <ul>
+        <li>Les données collectées (identité, adresse, e-mail) servent uniquement au traitement des commandes de démonstration.</li>
+        <li>Les mots de passe sont hachés avec scrypt et un sel unique : ils ne sont jamais stockés en clair.</li>
+        <li>Vous pouvez demander la suppression de votre compte en écrivant à l’adresse de contact.</li>
+      </ul>
+      <h2>Cookies</h2>
+      <p>Deux cookies techniques sont utilisés : <code>nvt_session</code> (session de connexion, 7 jours) et <code>nvt_cid</code> (panier anonyme, 30 jours). Aucun cookie publicitaire.</p>
+      <h2>Propriété intellectuelle</h2>
+      <p>Les visuels produits sont générés pour ce projet. Les marques citées appartiennent à leurs propriétaires respectifs.</p>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <script type="module">
+    import { mountChrome } from '/assets/js/app.js';
+    mountChrome();
+  </script>
+</body>
+</html>

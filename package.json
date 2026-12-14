@@ -1,0 +1,16 @@
+{
+  "name": "novatech-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "NovaTech — boutique en ligne d'ordinateurs et de matériel high-tech, avec base de données SQLite.",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test tests/",
+    "assets": "node scripts/generate-assets.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NovaTech — Ordinateurs, PC gaming et matériel high-tech</title>
+  <meta name="description" content="NovaTech : boutique en ligne d’ordinateurs portables, PC gaming assemblés à la main, écrans 4K et composants. Livraison suivie et garantie 3 ans.">
+  <meta name="theme-color" content="#070b14">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/assets/css/styles.css" as="style">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main" style="position:absolute;left:-9999px">Aller au contenu</a>
+  <header class="site-header" data-header></header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <span class="eyebrow"><span class="eyebrow-bolt"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></span> Nouvelle collection 2025</span>
+          <h1 style="margin-top:1rem" class="gradient-text">L’ordinateur qui suit votre ambition.</h1>
+          <p class="lead">Ultraportables, tours gaming assemblées à la main et composants triés sur le volet. Chez NovaTech, chaque machine est configurée, testée 24 h et livrée prête à l’emploi.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary btn-lg" href="/catalogue">Explorer la boutique <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></svg></a>
+            <a class="btn btn-lg btn-ghost" href="/configurateur">Créer mon PC sur mesure</a>
+          </div>
+          <div class="hero-stats" id="heroStats">
+            <div class="hero-stat"><strong data-stat="products">—</strong><span>références en stock</span></div>
+            <div class="hero-stat"><strong data-stat="orders">—</strong><span>commandes livrées</span></div>
+            <div class="hero-stat"><strong data-stat="rating">—</strong><span>note moyenne client</span></div>
+            <div class="hero-stat"><strong>24 h</strong><span>de tests en atelier</span></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <img id="heroImage" src="/assets/img/hero-laptop.svg" alt="Ordinateur NovaTech X Series" width="900" height="760">
+          <div class="hero-cycle" id="heroCycle" aria-label="Changer de visuel">
+            <button class="active" type="button" aria-label="Visuel 1"></button>
+            <button type="button" aria-label="Visuel 2"></button>
+            <button type="button" aria-label="Visuel 3"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUST -->
+    <section class="container">
+      <div class="trust-bar" id="trustBar"></div>
+    </section>
+
+    <!-- CATEGORIES -->
+    <section class="section container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Parcourir</span>
+          <h2 class="section-title">Trouvez votre équipement</h2>
+          <p>Des ultraportables légers aux stations de travail, en passant par les écrans et les périphériques.</p>
+        </div>
+        <a class="btn btn-ghost" href="/catalogue">Voir tout le catalogue</a>
+      </div>
+      <div class="category-grid" id="categoryGrid">
+        <div class="skeleton" style="height:210px"></div><div class="skeleton" style="height:210px"></div><div class="skeleton" style="height:210px"></div>
+      </div>
+    </section>
+
+    <!-- FEATURED -->
+    <section class="section container" style="padding-top:0">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Sélection</span>
+          <h2 class="section-title">Les coups de cœur de nos experts</h2>
+          <p>Notés et validés par notre équipe technique.</p>
+        </div>
+        <a class="btn btn-ghost" href="/catalogue?sort=rating">Les mieux notés</a>
+      </div>
+      <div class="product-grid" id="featuredGrid">
+        <div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div>
+      </div>
+    </section>
+
+    <!-- BUILDER -->
+    <section class="section container" style="padding-top:0">
+      <div class="builder reveal">
+        <div class="builder-media">
+          <img src="/media/config/custom-pc.svg" alt="PC sur mesure NovaTech">
+        </div>
+        <div class="builder-body">
+          <span class="eyebrow">Configurateur</span>
+          <h2 class="section-title" style="margin-top:.6rem">Composez votre PC pièce par pièce</h2>
+          <p class="muted">Notre outil vérifie automatiquement la compatibilité du socket, de la mémoire, de l’alimentation et du refroidissement. Aucune mauvaise surprise au montage.</p>
+          <div class="builder-steps">
+            <div><span>1</span>Choisissez processeur, carte mère et carte graphique</div>
+            <div><span>2</span>La compatibilité est contrôlée en temps réel</div>
+            <div><span>3</span>Montage et tests 24 h offerts (49 €), expédition sous 48 h</div>
+          </div>
+          <a class="btn btn-primary btn-lg" href="/configurateur">Lancer le configurateur</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROMO -->
+    <section class="container promo-strip">
+      <div>
+        <div class="promo-card reveal">
+          <span class="badge badge-primary">Livraison</span>
+          <h3>Offerte dès 500 €</h3>
+          <p>Livraison standard suivie en 3 à 5 jours ouvrés partout en France.</p>
+          <a class="btn btn-sm btn-ghost" href="/cgv">Conditions</a>
+        </div>
+      </div>
+      <div>
+        <div class="promo-card reveal">
+          <span class="badge badge-success">Garantie</span>
+          <h3>Jusqu’à 3 ans</h3>
+          <p>Pièces et main-d’œuvre incluses, hotline francophone 7j/7.</p>
+          <a class="btn btn-sm btn-ghost" href="/contact">En savoir plus</a>
+        </div>
+      </div>
+      <div>
+        <div class="promo-card reveal">
+          <span class="badge badge-warning">Paiement</span>
+          <h3>3× sans frais</h3>
+          <p>Réglez en 3 mensualités sans frais dès 300 € d’achat.</p>
+          <a class="btn btn-sm btn-ghost" href="/cgv">Voir les offres</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- NEW + TESTIMONIALS -->
+    <section class="section container">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Nouveautés</span>
+          <h2 class="section-title">Fraîchement arrivés</h2>
+        </div>
+      </div>
+      <div class="product-grid" id="newGrid">
+        <div class="skeleton" style="height:340px"></div><div class="skeleton" style="height:340px"></div><div class="skeleton" style="height:340px"></div><div class="skeleton" style="height:340px"></div>
+      </div>
+    </section>
+
+    <section class="container" style="padding-bottom:3rem">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Clients</span>
+          <h2 class="section-title">Ils nous font confiance</h2>
+        </div>
+      </div>
+      <div class="testimonial-grid" id="testimonialGrid"></div>
+    </section>
+
+    <section class="container" style="padding-bottom:4rem">
+      <div class="stack" style="align-items:center;text-align:center;margin-bottom:1.5rem">
+        <span class="eyebrow">Marques partenaires</span>
+      </div>
+      <div class="brands-strip" id="brandsStrip"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, renderProducts, toast } from '/assets/js/app.js';
+
+    const TRUST = [
+      { icon: 'truck', title: 'Livraison offerte dès 500 €', text: 'Suivi en temps réel, expédition 48 h' },
+      { icon: 'shield', title: 'Garantie 2 à 3 ans', text: 'Pièces et main-d’œuvre incluses' },
+      { icon: 'refresh', title: 'Retours sous 14 jours', text: 'Sans justification, remboursement rapide' },
+      { icon: 'headset', title: 'Support francophone', text: 'Une équipe technique joignable 7j/7' }
+    ];
+
+    const TESTIMONIALS = [
+      { name: 'Alexandre D.', rating: 5, text: 'PC monté impeccablement, câblage soigné et aucun bruit au repos. Je recommande sans hésiter.' },
+      { name: 'Camille R.', rating: 5, text: 'Mon MacBook Air est arrivé en 24 h, configuré comme demandé. Service client très réactif.' },
+      { name: 'Nadia K.', rating: 4, text: 'Configurateur très clair : j’ai pu vérifier la compatibilité avant d’acheter. Un vrai gain de temps.' }
+    ];
+
+    async function boot() {
+      await mountChrome();
+      const bootstrap = state.bootstrap;
+
+      document.querySelector('[data-stat="products"]').textContent = bootstrap.stats.products;
+      document.querySelector('[data-stat="orders"]').textContent = `${bootstrap.stats.orders}`;
+      document.querySelector('[data-stat="rating"]').textContent = `${bootstrap.stats.rating} / 5`;
+
+      document.getElementById('trustBar').innerHTML = TRUST.map((t) => `
+        <div class="trust-item reveal">
+          <span class="icon-tile">${icon(t.icon)}</span>
+          <div><strong>${esc(t.title)}</strong><span>${esc(t.text)}</span></div>
+        </div>`).join('');
+
+      document.getElementById('categoryGrid').innerHTML = bootstrap.categories.map((c) => `
+        <a class="category-card reveal" href="/catalogue?category=${esc(c.slug)}">
+          <img src="${esc(c.image)}" alt="" loading="lazy">
+          <span class="badge">${c.productCount} produits</span>
+          <h3>${esc(c.name)}</h3>
+          <p>${esc(c.description)}</p>
+        </a>`).join('');
+
+      renderProducts(document.getElementById('featuredGrid'), bootstrap.featured.slice(0, 8));
+      renderProducts(document.getElementById('newGrid'), bootstrap.newest.slice(0, 4), { compact: true });
+
+      document.getElementById('testimonialGrid').innerHTML = TESTIMONIALS.map((t) => `
+        <figure class="testimonial reveal" style="margin:0">
+          <div class="stars" style="color:var(--warning);margin-bottom:.6rem">${Array.from({ length: 5 }, (_, i) => icon('star').replace('<svg', `<svg fill="${i < t.rating ? 'currentColor' : 'none'}"`)).join('')}</div>
+          <p>“${esc(t.text)}”</p>
+          <figcaption class="row">
+            <span class="review-avatar">${esc(t.name[0])}</span>
+            <div><strong style="font-size:.86rem">${esc(t.name)}</strong><div class="dim" style="font-size:.76rem">Achat vérifié</div></div>
+          </figcaption>
+        </figure>`).join('');
+
+      document.getElementById('brandsStrip').innerHTML = bootstrap.brands.map((b) => `
+        <a href="/catalogue?brand=${esc(b.slug)}" title="${esc(b.tagline)}">${esc(b.name)} <span class="dim" style="font-size:.76rem">${b.productCount}</span></a>`).join('');
+
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); } });
+      });
+      document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+    }
+
+    boot().catch((err) => toast(err.message, 'error'));
+
+    // Carrousel du hero : produits phares issus de la base de données
+    const HERO_SLUGS = ['novatech-titan-4070-super', 'rog-zephyrus-g14', 'samsung-odyssey-g7-27'];
+    async function bootHero() {
+      const img = document.getElementById('heroImage');
+      const dots = [...document.querySelectorAll('#heroCycle button')];
+      const slides = [];
+      for (const slug of HERO_SLUGS) {
+        try {
+          const { product } = await api.get(`/api/products/${slug}`);
+          slides.push({ src: product.image, alt: product.name });
+        } catch { /* produit absent : on ignore */ }
+      }
+      if (!slides.length) { document.getElementById('heroCycle').remove(); return; }
+      if (slides.length < dots.length) dots.slice(slides.length).forEach((d) => d.remove());
+      let index = 0;
+      const show = (i) => {
+        index = i;
+        img.style.opacity = '0';
+        setTimeout(() => { img.src = slides[i].src; img.alt = slides[i].alt; img.style.opacity = '1'; }, 180);
+        dots.forEach((d, k) => d.classList.toggle('active', k === i));
+      };
+      dots.forEach((d, i) => d.addEventListener('click', () => show(i)));
+      dots.forEach((d, i) => { if (i > 0) d.classList.remove('active'); });
+      setInterval(() => show((index + 1) % slides.length), 6500);
+    }
+    bootHero();
+
+    console.info('NovaTech — démo : admin@novatech.fr / Admin1234! — client : demo@novatech.fr / Demo1234!');
+  </script>
+</body>
+</html>

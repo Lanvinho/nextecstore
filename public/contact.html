@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact & SAV — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+  <main class="container section">
+    <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Contact</span></div>
+    <div class="section-head">
+      <div>
+        <span class="eyebrow">Nous sommes là</span>
+        <h1 class="section-title">Contact &amp; service après-vente</h1>
+        <p>Une question sur une configuration, un montage ou une garantie ? Notre équipe technique répond 7j/7.</p>
+      </div>
+    </div>
+    <div class="order-summary-grid">
+      <form class="card card-pad" id="contactForm" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="cname">Votre nom</label><input class="input" id="cname" name="name" required><span class="field-error" data-error="name"></span></div>
+          <div class="field"><label for="cemail">E-mail</label><input class="input" id="cemail" name="email" type="email" required><span class="field-error" data-error="email"></span></div>
+          <div class="field span-2"><label for="ctopic">Sujet</label>
+            <select class="select" id="ctopic" name="topic">
+              <option>Conseil d’achat</option><option>Suivi de commande</option><option>SAV / Garantie</option><option>Configurateur</option><option>Autre</option>
+            </select>
+          </div>
+          <div class="field span-2"><label for="cmsg">Message</label><textarea class="textarea" id="cmsg" name="message" required rows="5" placeholder="Décrivez votre demande…"></textarea><span class="field-error" data-error="message"></span></div>
+        </div>
+        <button class="btn btn-primary" type="submit">Envoyer le message</button>
+      </form>
+      <div class="stack">
+        <div class="card card-pad"><h3 style="margin-top:0">Boutique &amp; atelier</h3><p class="muted" style="font-size:.9rem">24 rue de la Tech, 75011 Paris<br>Du lundi au samedi, 10h – 19h</p></div>
+        <div class="card card-pad"><h3 style="margin-top:0">Support technique</h3><p class="muted" style="font-size:.9rem">01 84 80 12 00 (9h – 19h)<br><a href="mailto:support@novatech.fr" style="color:var(--primary)">support@novatech.fr</a></p></div>
+        <div class="card card-pad"><h3 style="margin-top:0">Retours</h3><p class="muted" style="font-size:.9rem">14 jours pour changer d’avis, frais de retour offerts. Formulaire disponible dans votre espace client.</p><a class="btn btn-ghost btn-sm" href="/compte">Mon compte</a></div>
+      </div>
+    </div>
+  </main>
+  <footer class="site-footer" data-footer></footer>
+  <script type="module">
+    import { mountChrome, toast, showFieldErrors, clearFieldErrors } from '/assets/js/app.js';
+    mountChrome();
+    const form = document.getElementById('contactForm');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      clearFieldErrors(form);
+      const data = Object.fromEntries(new FormData(form).entries());
+      const fields = {};
+      if (!data.name.trim()) fields.name = 'Indiquez votre nom.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email)) fields.email = 'Adresse e-mail invalide.';
+      if (!data.message.trim()) fields.message = 'Votre message est vide.';
+      if (Object.keys(fields).length) return showFieldErrors(form, fields);
+      // Démonstration : aucun e-mail n’est réellement envoyé.
+      form.reset();
+      toast('Message envoyé ! Notre équipe vous répond sous 24 h ouvrées.', 'success');
+    });
+  </script>
+</body>
+</html>

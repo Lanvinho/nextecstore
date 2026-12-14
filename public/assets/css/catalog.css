@@ -1,0 +1,17 @@
+/* Catalogue — ajustements de composition */
+.catalog-head .section-head { align-items: flex-end; }
+.catalog-toolbar { display: grid; grid-template-columns: 1fr auto auto; gap: 0.7rem; }
+.catalog-toolbar .search { min-width: 0; }
+.filter-panel h4 { font-size: 0.76rem; }
+.filter-panel .filters .chip { justify-content: space-between; width: 100%; }
+.filter-panel .chip .count { margin-left: auto; }
+#filtersToggle { display: none; }
+.catalog-toolbar .select { width: auto; }
+.product-grid[data-empty] { display: block; }
+@media (max-width: 960px) {
+  #filtersToggle { display: inline-flex; }
+  .catalog-toolbar { grid-template-columns: 1fr 1fr; }
+  .catalog-toolbar .search { grid-column: 1 / -1; }
+  .filter-panel { position: fixed; inset: var(--header-h) 0 0 0; z-index: 40; border-radius: 0; overflow-y: auto; box-shadow: var(--shadow); }
+}
+@media (min-width: 961px) { .filter-panel.open { display: block; } }

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Panier — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div class="page-head">
+      <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Panier</span></div>
+      <div class="between">
+        <h1 class="section-title" style="margin:0">Votre panier</h1>
+        <span class="muted" id="cartCountLabel"></span>
+      </div>
+    </div>
+
+    <div id="cartRoot">
+      <div class="skeleton" style="height:260px"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, setCartCount, productCard, bindProductCards, toast, revealOnScroll } from '/assets/js/app.js';
+
+    const root = document.getElementById('cartRoot');
+
+    function summary(cart) {
+      const remaining = Math.max(0, 50000 - cart.subtotal);
+      const progress = Math.min(100, Math.round((cart.subtotal / 50000) * 100));
+      return `
+      <aside class="summary card card-pad">
+        <h3 style="margin-top:0">Récapitulatif</h3>
+        <div class="summary-row"><span>${cart.count} article${cart.count > 1 ? 's' : ''}</span><span>${euros(cart.subtotal)}</span></div>
+        ${cart.discount ? `<div class="summary-row discount"><span>Remise ${esc(cart.coupon?.code || '')}</span><span>-${euros(cart.discount)}</span></div>` : ''}
+        <div class="summary-row"><span>Livraison</span><span>${cart.subtotal >= 50000 ? '<span class="badge badge-success">Offerte</span>' : 'Calculée à l’étape suivante'}</span></div>
+        <div class="summary-row total"><span>Total</span><span>${euros(cart.total)}</span></div>
+
+        ${cart.coupon
+          ? `<div class="coupon-applied">${icon('gift')}<span>Code <b>${esc(cart.coupon.code)}</b> appliqué : ${esc(cart.coupon.description || '')}</span><button class="link-danger" type="button" id="removeCoupon" aria-label="Retirer le code">${icon('close')}</button></div>`
+          : `<form class="coupon-form" id="couponForm">
+              <input class="input" name="code" placeholder="Code promo (ex. BIENVENUE10)" aria-label="Code promo" autocomplete="off">
+              <button class="btn btn-ghost" type="submit">Appliquer</button>
+            </form>`}
+
+        <div class="muted" style="font-size:.82rem;margin:.9rem 0 .3rem">
+          ${remaining > 0 ? `Ajoutez ${euros(remaining)} pour la livraison offerte` : '🎉 Livraison standard offerte !'}
+        </div>
+        <div class="progress"><span style="width:${progress}%"></span></div>
+
+        <a class="btn btn-primary btn-block btn-lg" href="/commande" style="margin-top:1.25rem">Passer commande ${icon('arrowRight')}</a>
+        <button class="btn btn-ghost btn-block" type="button" id="clearCart" style="margin-top:.6rem">Vider le panier</button>
+        <div class="cart-notes">Paiement sécurisé · Retours gratuits 14 jours · SAV français</div>
+      </aside>`;
+    }
+
+    function item(cart) {
+      const c = cart.items;
+      return c.map((i) => `
+        <article class="cart-item" data-item="${i.id}">
+          <a href="${i.slug ? `/produit/${esc(i.slug)}` : '/configurateur'}" class="cart-item-media"><img src="${esc(i.image)}" alt="" loading="lazy"></a>
+          <div>
+            <h4>${i.slug ? `<a href="/produit/${esc(i.slug)}">${esc(i.name)}</a>` : esc(i.name)}</h4>
+            <span class="unit">Réf. ${esc(i.sku)} · ${euros(i.unitPrice)} / unité</span>
+            ${i.config ? `<div class="item-config">${icon('cpu')}<span>${esc(i.config.summary || 'Configuration sur mesure')}</span>${(i.config.parts || []).slice(0, 9).map((p) => `<span>${esc(p.role)} — ${esc(p.name)}</span>`).join('')}</div>` : ''}
+            <div class="cart-item-actions" style="margin-top:.6rem">
+              <div class="qty">
+                <button type="button" data-dec aria-label="Diminuer la quantité">${icon('minus')}</button>
+                <input type="number" min="1" max="${i.stock || 99}" value="${i.quantity}" data-qty aria-label="Quantité">
+                <button type="button" data-inc aria-label="Augmenter la quantité">${icon('plus')}</button>
+              </div>
+              ${i.stock != null && i.quantity >= i.stock ? '<span class="badge badge-warning">Stock max atteint</span>' : ''}
+            </div>
+          </div>
+          <div class="cart-item-total">
+            <div class="price">${euros(i.lineTotal)}</div>
+            <button class="link-danger" type="button" data-remove>${icon('trash')} Retirer</button>
+          </div>
+        </article>`).join('');
+    }
+
+    async function load() {
+      const cart = await api.get('/api/cart');
+      state.cart = cart;
+      setCartCount(cart.count);
+      document.getElementById('cartCountLabel').textContent = cart.count ? `${cart.count} article${cart.count > 1 ? 's' : ''} dans votre panier` : '';
+
+      if (!cart.items.length) {
+        root.innerHTML = `
+          <div class="empty-state" style="margin-bottom:3rem">
+            ${icon('cart')}
+            <h2>Votre panier est vide</h2>
+            <p class="muted">Découvrez nos ordinateurs portables, PC gaming et accessoires sélectionnés par nos experts.</p>
+            <div class="wrap" style="justify-content:center;margin-top:1rem">
+              <a class="btn btn-primary" href="/catalogue">Explorer le catalogue</a>
+              <a class="btn btn-ghost" href="/configurateur">Créer un PC sur mesure</a>
+            </div>
+          </div>
+          <div class="section-head"><div><span class="eyebrow">Recommandations</span><h2 class="section-title">Nos best-sellers</h2></div></div>
+          <div class="product-grid" id="suggest"></div>`;
+        const { items } = await api.get('/api/products?sort=featured&perPage=4');
+        const grid = document.getElementById('suggest');
+        grid.innerHTML = items.map((p) => productCard(p)).join('');
+        bindProductCards(grid);
+        revealOnScroll();
+        return;
+      }
+
+      root.innerHTML = `
+        <div class="cart-layout">
+          <div>
+            ${item(cart)}
+            <div class="row" style="margin-top:1rem;gap:.5rem;flex-wrap:wrap">
+              <a class="btn btn-ghost btn-sm" href="/catalogue">${icon('arrowLeft')} Continuer mes achats</a>
+              <span class="muted" style="font-size:.82rem;margin-left:auto">${icon('lock')} Paiement sécurisé</span>
+            </div>
+          </div>
+          ${summary(cart)}
+        </div>`;
+
+      root.querySelectorAll('[data-item]').forEach((row) => {
+        const id = Number(row.dataset.item);
+        const input = row.querySelector('[data-qty]');
+        const setQty = async (value) => {
+          const qty = Math.max(1, Number(value) || 1);
+          try {
+            await api.patch(`/api/cart/items/${id}`, { quantity: qty });
+            load();
+          } catch (err) {
+            toast(err.message, 'error');
+            input.value = 1;
+          }
+        };
+        row.querySelector('[data-inc]').addEventListener('click', () => setQty(Number(input.value) + 1));
+        row.querySelector('[data-dec]').addEventListener('click', () => {
+          if (Number(input.value) <= 1) return removeItem(id);
+          setQty(Number(input.value) - 1);
+        });
+        input.addEventListener('change', () => setQty(input.value));
+        row.querySelector('[data-remove]').addEventListener('click', () => removeItem(id));
+      });
+
+      const couponForm = document.getElementById('couponForm');
+      couponForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = couponForm.querySelector('input').value.trim();
+        if (!code) return;
+        try {
+          await api.post('/api/cart/coupon', { code });
+          toast('Code promo appliqué !', 'success');
+          load();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+      document.getElementById('removeCoupon')?.addEventListener('click', async () => {
+        await api.del('/api/cart/coupon');
+        toast('Code promo retiré.', 'info');
+        load();
+      });
+      document.getElementById('clearCart').addEventListener('click', async () => {
+        const ids = (state.cart?.items || []).map((i) => i.id);
+        for (const id of ids) await api.del(`/api/cart/items/${id}`);
+        toast('Panier vidé.', 'info');
+        load();
+      });
+    }
+
+    async function removeItem(id) {
+      await api.del(`/api/cart/items/${id}`);
+      toast('Article retiré du panier.', 'info');
+      load();
+    }
+
+    async function boot() {
+      await mountChrome();
+      await load();
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

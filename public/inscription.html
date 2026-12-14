@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Créer un compte — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="auth-shell container">
+    <div class="card card-pad auth-card">
+      <div class="auth-tabs">
+        <a href="/connexion">Connexion</a>
+        <a class="active" href="/inscription">Créer un compte</a>
+      </div>
+      <span class="eyebrow">Bienvenue</span>
+      <h1 style="margin-top:.4rem">Créez votre espace NovaTech</h1>
+      <p class="muted">Suivez vos commandes, enregistrez vos adresses et publiez vos avis.</p>
+      <form id="registerForm" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="firstName">Prénom</label><input class="input" id="firstName" name="firstName" required autocomplete="given-name"><span class="field-error" data-error="firstName"></span></div>
+          <div class="field"><label for="lastName">Nom</label><input class="input" id="lastName" name="lastName" required autocomplete="family-name"><span class="field-error" data-error="lastName"></span></div>
+          <div class="field span-2"><label for="email">Adresse e-mail</label><input class="input" id="email" name="email" type="email" required autocomplete="email"><span class="field-error" data-error="email"></span></div>
+          <div class="field span-2"><label for="phone">Téléphone (facultatif)</label><input class="input" id="phone" name="phone" autocomplete="tel"></div>
+          <div class="field span-2"><label for="password">Mot de passe (8 caractères minimum)</label><input class="input" id="password" name="password" type="password" required minlength="8" autocomplete="new-password"><span class="field-error" data-error="password"></span></div>
+        </div>
+        <label class="checkbox" style="margin:1rem 0 1.25rem"><input type="checkbox" required> J’accepte les <a href="/cgv" style="color:var(--primary)">conditions générales</a> et la <a href="/mentions-legales" style="color:var(--primary)">politique de confidentialité</a>.</label>
+        <button class="btn btn-primary btn-block btn-lg" type="submit" id="registerBtn">Créer mon compte</button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, mountChrome, toast, clearFieldErrors, showFieldErrors } from '/assets/js/app.js';
+
+    document.getElementById('registerForm').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      clearFieldErrors(form);
+      const btn = document.getElementById('registerBtn');
+      btn.classList.add('is-disabled');
+      btn.innerHTML = '<span class="spinner"></span> Création…';
+      try {
+        await api.post('/api/auth/register', Object.fromEntries(new FormData(form).entries()));
+        toast('Compte créé, bienvenue chez NovaTech !', 'success');
+        location.href = '/compte';
+      } catch (err) {
+        showFieldErrors(form, err.fields);
+        toast(err.message, 'error');
+        btn.classList.remove('is-disabled');
+        btn.textContent = 'Créer mon compte';
+      }
+    });
+
+    mountChrome();
+  </script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commande — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div class="page-head">
+      <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><a href="/panier">Panier</a><span>/</span><span>Commande</span></div>
+      <h1 class="section-title" style="margin:0 0 .5rem">Finaliser ma commande</h1>
+      <div class="steps">
+        <span class="step-pill active">1 · Vos coordonnées</span>
+        <span class="step-pill">2 · Paiement</span>
+        <span class="step-pill">3 · Confirmation</span>
+      </div>
+    </div>
+
+    <div id="checkoutRoot">
+      <div class="skeleton" style="height:420px"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, setCartCount, toast, clearFieldErrors, showFieldErrors, dateFr } from '/assets/js/app.js';
+
+    const root = document.getElementById('checkoutRoot');
+    let cart = null;
+    let shippingMethod = 'standard';
+    let paymentMethod = 'card';
+
+    function shippingOptions() {
+      return [
+        { id: 'standard', label: 'Livraison standard', eta: '3 à 5 jours ouvrés', price: cart.subtotal >= 50000 ? 0 : 490 },
+        { id: 'express', label: 'Livraison express', eta: '24 à 48 h ouvrées', price: cart.subtotal >= 150000 ? 0 : 990 },
+        { id: 'pickup', label: 'Retrait en magasin', eta: 'Paris 11e — disponible sous 2 h', price: 0 }
+      ];
+    }
+
+    function shippingPrice() {
+      return shippingOptions().find((s) => s.id === shippingMethod)?.price || 0;
+    }
+
+    function totals() {
+      const shipping = shippingPrice();
+      return { shipping, total: Math.max(0, cart.subtotal - cart.discount + shipping) };
+    }
+
+    function render() {
+      const { shipping, total } = totals();
+      root.innerHTML = `
+      <div class="checkout-layout">
+        <form class="checkout-form card card-pad" id="checkoutForm" novalidate>
+          <h3 style="margin-top:0">${icon('user')} Vos coordonnées</h3>
+          <div class="form-grid">
+            <div class="field"><label for="firstName">Prénom *</label><input class="input" id="firstName" name="firstName" required autocomplete="given-name" value="${esc(state.user?.firstName || '')}"><span class="field-error" data-error="firstName"></span></div>
+            <div class="field"><label for="lastName">Nom *</label><input class="input" id="lastName" name="lastName" required autocomplete="family-name" value="${esc(state.user?.lastName || '')}"><span class="field-error" data-error="lastName"></span></div>
+            <div class="field"><label for="email">E-mail *</label><input class="input" id="email" name="email" type="email" required autocomplete="email" value="${esc(state.user?.email || '')}"><span class="field-error" data-error="email"></span></div>
+            <div class="field"><label for="phone">Téléphone</label><input class="input" id="phone" name="phone" autocomplete="tel" value="${esc(state.user?.phone || '')}" placeholder="06 12 34 56 78"><span class="field-error" data-error="phone"></span></div>
+            <div class="field span-2"><label for="address">Adresse *</label><input class="input" id="address" name="address" required autocomplete="address-line1" placeholder="12 rue des Lilas"><span class="field-error" data-error="address"></span></div>
+            <div class="field span-2"><label for="address2">Complément d’adresse</label><input class="input" id="address2" name="address2" autocomplete="address-line2" placeholder="Appartement, étage…"></div>
+            <div class="field"><label for="postalCode">Code postal *</label><input class="input" id="postalCode" name="postalCode" required autocomplete="postal-code" maxlength="5" placeholder="75011"><span class="field-error" data-error="postalCode"></span></div>
+            <div class="field"><label for="city">Ville *</label><input class="input" id="city" name="city" required autocomplete="address-level2" placeholder="Paris"><span class="field-error" data-error="city"></span></div>
+          </div>
+
+          <h3 style="margin-top:1.2rem">${icon('truck')} Livraison</h3>
+          <div class="method-list" id="shippingList">
+            ${shippingOptions().map((s) => `
+              <label class="method ${shippingMethod === s.id ? 'selected' : ''}">
+                <input type="radio" name="shippingMethod" value="${s.id}" ${shippingMethod === s.id ? 'checked' : ''}>
+                <div><strong>${esc(s.label)}</strong><span>${esc(s.eta)}</span></div>
+                <span class="price">${s.price ? euros(s.price) : '<span class="badge badge-success">Gratuit</span>'}</span>
+              </label>`).join('')}
+          </div>
+
+          <h3 style="margin-top:1.2rem">${icon('creditCard')} Paiement</h3>
+          <div class="method-list" id="paymentList">
+            <label class="method ${paymentMethod === 'card' ? 'selected' : ''}">
+              <input type="radio" name="paymentMethod" value="card" ${paymentMethod === 'card' ? 'checked' : ''}>
+              <div><strong>Carte bancaire</strong><span>Visa, Mastercard, American Express</span></div>
+              <span class="price payment-logos">${icon('creditCard')} ${icon('lock')}</span>
+            </label>
+            <label class="method ${paymentMethod === 'paypal' ? 'selected' : ''}">
+              <input type="radio" name="paymentMethod" value="paypal" ${paymentMethod === 'paypal' ? 'checked' : ''}>
+              <div><strong>PayPal</strong><span>Paiement en 4× sans frais</span></div>
+              <span class="price">${icon('shield')}</span>
+            </label>
+            <label class="method ${paymentMethod === 'transfer' ? 'selected' : ''}">
+              <input type="radio" name="paymentMethod" value="transfer" ${paymentMethod === 'transfer' ? 'checked' : ''}>
+              <div><strong>Virement bancaire</strong><span>Expédition à réception des fonds</span></div>
+              <span class="price">${icon('receipt')}</span>
+            </label>
+          </div>
+          <div id="cardFields" class="form-grid" style="margin-top:1rem;${paymentMethod === 'card' ? '' : 'display:none'}">
+            <div class="field span-2"><label for="cardNumber">Numéro de carte</label><input class="input" id="cardNumber" inputmode="numeric" placeholder="4242 4242 4242 4242" maxlength="19" autocomplete="cc-number"></div>
+            <div class="field"><label for="cardExp">Expiration</label><input class="input" id="cardExp" placeholder="MM/AA" maxlength="5" autocomplete="cc-exp"></div>
+            <div class="field"><label for="cardCvc">CVC</label><input class="input" id="cardCvc" placeholder="123" maxlength="4" autocomplete="cc-csc"></div>
+          </div>
+
+          <div class="field" style="margin-top:1rem"><label for="note">Instructions de livraison (facultatif)</label><textarea class="textarea" id="note" name="note" rows="2" maxlength="500" placeholder="Code d’entrée, étage…"></textarea></div>
+
+          <label class="checkbox" style="margin:1rem 0 1.25rem"><input type="checkbox" id="terms" required> J’accepte les <a href="/cgv" target="_blank" style="color:var(--primary)">conditions générales de vente</a> et la politique de retour.</label>
+
+          <button class="btn btn-primary btn-block btn-lg" type="submit" id="submitBtn">${icon('lock')} Payer et commander</button>
+          <div class="secure-note">${icon('lock')} Données chiffrées · Aucun paiement réel n’est effectué (démonstration).</div>
+        </form>
+
+        <aside class="summary card card-pad">
+          <h3 style="margin-top:0">Votre commande</h3>
+          ${cart.items.map((i) => `
+            <div class="summary-item">
+              <img src="${esc(i.image)}" alt="">
+              <div><div style="font-weight:600">${esc(i.name)}</div><div class="dim" style="font-size:.78rem">${i.config ? 'Configuration sur mesure' : `Réf. ${esc(i.sku)}`}</div></div>
+              <span class="qty-badge">×${i.quantity}</span>
+            </div>`).join('')}
+          <div class="summary-row" style="margin-top:.8rem"><span>Sous-total</span><span>${euros(cart.subtotal)}</span></div>
+          ${cart.discount ? `<div class="summary-row discount"><span>Remise ${esc(cart.coupon?.code || '')}</span><span>-${euros(cart.discount)}</span></div>` : ''}
+          <div class="summary-row"><span>Livraison</span><span>${shipping ? euros(shipping) : 'Offerte'}</span></div>
+          <div class="summary-row total"><span>Total TTC</span><span>${euros(total)}</span></div>
+          <a class="btn btn-ghost btn-block btn-sm" href="/panier" style="margin-top:1rem">Modifier mon panier</a>
+          <div class="cart-notes" style="margin-top:1rem">Facture électronique envoyée par e-mail · Garantie incluse</div>
+        </aside>
+      </div>`;
+
+      document.getElementById('shippingList').addEventListener('change', (e) => {
+        shippingMethod = e.target.value;
+        render();
+      });
+      document.getElementById('paymentList').addEventListener('change', (e) => {
+        paymentMethod = e.target.value;
+        render();
+      });
+      const cardNumber = document.getElementById('cardNumber');
+      cardNumber?.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})/g, '$1 ').trim();
+      });
+      document.getElementById('cardExp')?.addEventListener('input', (e) => {
+        let v = e.target.value.replace(/\D/g, '').slice(0, 4);
+        if (v.length > 2) v = `${v.slice(0, 2)}/${v.slice(2)}`;
+        e.target.value = v;
+      });
+      document.getElementById('checkoutForm').addEventListener('submit', submit);
+    }
+
+    async function submit(event) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      clearFieldErrors(form);
+      const payload = Object.fromEntries(new FormData(form).entries());
+      payload.shippingMethod = shippingMethod;
+      payload.paymentMethod = paymentMethod;
+      payload.cartToken = state.cart?.token;
+
+      const btn = document.getElementById('submitBtn');
+      btn.classList.add('is-disabled');
+      const label = btn.innerHTML;
+      btn.innerHTML = '<span class="spinner"></span> Traitement du paiement…';
+      try {
+        const { order } = await api.post('/api/orders', payload);
+        setCartCount(0);
+        location.href = `/confirmation/${order.number}`;
+      } catch (err) {
+        showFieldErrors(form, err.fields);
+        toast(err.message, 'error');
+        btn.innerHTML = label;
+        btn.classList.remove('is-disabled');
+      }
+    }
+
+    async function boot() {
+      await mountChrome();
+      cart = await api.get('/api/cart');
+      state.cart = cart;
+      setCartCount(cart.count);
+      if (!cart.items.length) {
+        root.innerHTML = `<div class="empty-state">${icon('cart')}<h2>Votre panier est vide</h2><p class="muted">Ajoutez des produits pour passer commande.</p><a class="btn btn-primary" href="/catalogue">Voir le catalogue</a></div>`;
+        return;
+      }
+      render();
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

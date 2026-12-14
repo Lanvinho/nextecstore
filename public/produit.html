@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Produit — NovaTech</title>
+  <meta name="description" content="Fiche produit NovaTech : caractéristiques détaillées, avis clients et disponibilité en stock.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="product-page container">
+    <nav class="breadcrumbs" id="breadcrumbs"><a href="/">Accueil</a><span>/</span><a href="/catalogue">Catalogue</a><span>/</span><span class="muted">Chargement…</span></nav>
+
+    <div id="productRoot">
+      <div class="product-layout">
+        <div class="skeleton" style="aspect-ratio:4/3"></div>
+        <div class="skeleton" style="height:420px"></div>
+      </div>
+    </div>
+
+    <section class="section" id="relatedSection" hidden>
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">Vous aimerez aussi</span>
+          <h2 class="section-title">Produits similaires</h2>
+        </div>
+        <a class="btn btn-ghost" href="/catalogue">Tout voir</a>
+      </div>
+      <div class="product-grid" id="relatedGrid"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, renderProducts, addToCart, stars, toast, dateFr } from '/assets/js/app.js';
+
+    const slug = location.pathname.split('/').filter(Boolean).pop();
+    const root = document.getElementById('productRoot');
+    let data = null;
+    let quantity = 1;
+    let activeImage = 0;
+    let activeTab = 'details';
+
+    function stockNote(p) {
+      if (p.stock <= 0) return `<span class="stock-note out">${icon('bell')} Rupture temporaire — réapprovisionnement sous 10 jours</span>`;
+      if (p.stock <= 5) return `<span class="stock-note low">${icon('clock')} Plus que ${p.stock} exemplaire${p.stock > 1 ? 's' : ''} en stock</span>`;
+      return `<span class="stock-note">${icon('checkCircle')} En stock — expédié sous 24 h</span>`;
+    }
+
+    function renderProduct(p) {
+      document.title = `${p.name} — NovaTech`;
+      const discount = p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
+      document.getElementById('breadcrumbs').innerHTML = `
+        <a href="/">Accueil</a><span>/</span>
+        <a href="/catalogue?category=${esc(p.category.slug)}">${esc(p.category.name)}</a><span>/</span>
+        <span class="muted">${esc(p.name)}</span>`;
+
+      root.innerHTML = `
+      <div class="product-layout">
+        <div>
+          <div class="product-hero-media zoomable" id="mainMedia">
+            <img id="mainImage" src="${esc(p.gallery[activeImage] || p.image)}" alt="${esc(p.name)}" width="800" height="600" class="thumb-zoom">
+          </div>
+          <div class="gallery" id="gallery">
+            ${p.gallery.map((src, i) => `<button type="button" class="${i === activeImage ? 'active' : ''}" data-image="${i}" aria-label="Photo ${i + 1}"><img src="${esc(src)}" alt="" width="800" height="600"></button>`).join('')}
+          </div>
+
+          <div class="card card-pad" style="margin-top:1.5rem">
+            <div class="tabs" role="tablist">
+              <button type="button" class="${activeTab === 'details' ? 'active' : ''}" data-tab="details">Points forts</button>
+              <button type="button" class="${activeTab === 'specs' ? 'active' : ''}" data-tab="specs">Caractéristiques</button>
+              <button type="button" class="${activeTab === 'reviews' ? 'active' : ''}" data-tab="reviews">Avis (${p.reviewCount})</button>
+              <button type="button" class="${activeTab === 'delivery' ? 'active' : ''}" data-tab="delivery">Livraison & garantie</button>
+            </div>
+            <div data-panel="details" ${activeTab !== 'details' ? 'hidden' : ''}>
+              <p class="muted">${esc(p.description)}</p>
+              <ul class="highlight-list" style="margin-top:1rem">
+                ${p.highlights.map((h) => `<li>${icon('checkCircle')}<span>${esc(h)}</span></li>`).join('')}
+              </ul>
+            </div>
+            <div data-panel="specs" ${activeTab !== 'specs' ? 'hidden' : ''}>
+              <dl class="spec-list">
+                ${Object.entries(p.specs).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}
+                <div><dt>Référence</dt><dd>${esc(p.sku)}</dd></div>
+              </dl>
+            </div>
+            <div data-panel="reviews" ${activeTab !== 'reviews' ? 'hidden' : ''} id="reviewsPanel"></div>
+            <div data-panel="delivery" ${activeTab !== 'delivery' ? 'hidden' : ''}>
+              <div class="feature-row"><span class="icon-tile">${icon('truck')}</span><div><strong>Livraison offerte</strong><span>Colis suivi, 3 à 5 jours ouvrés. Express 9,90 € en 24-48 h.</span></div></div>
+              <div class="feature-row"><span class="icon-tile">${icon('shield')}</span><div><strong>Garantie ${p.warrantyMonths} mois</strong><span>Pièces et main-d’œuvre, service après-vente français.</span></div></div>
+              <div class="feature-row"><span class="icon-tile">${icon('refresh')}</span><div><strong>Retour sous 14 jours</strong><span>Sans justification, remboursement sous 5 jours.</span></div></div>
+              <div class="feature-row" style="border-bottom:0"><span class="icon-tile">${icon('store')}</span><div><strong>Retrait en magasin</strong><span>Paris 11e, disponible sous 2 h.</span></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="buy-box">
+          <div class="purchase-card">
+            <div class="row" style="gap:.5rem">
+              <span class="badge">${esc(p.brand.name)}</span>
+              ${p.isNew ? '<span class="badge badge-new">Nouveau</span>' : ''}
+              ${p.isFeatured ? '<span class="badge badge-primary">Best-seller</span>' : ''}
+              ${discount ? `<span class="badge badge-promo">-${discount}%</span>` : ''}
+            </div>
+            <h1 class="section-title" style="font-size:clamp(1.5rem,1.2rem+1vw,2rem);margin-top:.6rem">${esc(p.name)}</h1>
+            <div class="row" style="gap:.5rem;font-size:.88rem">
+              <span class="rating">${icon('star')}<b>${Number(p.rating).toFixed(1)}</b></span>
+              <span class="muted">${p.reviewCount} avis</span>
+              <span class="dim">·</span>
+              <span class="dim">Réf. ${esc(p.sku)}</span>
+            </div>
+            <p class="muted" style="margin:.7rem 0 0;font-size:.93rem">${esc(p.short)}</p>
+            <div class="price-block">
+              <span class="price">${euros(p.price)}</span>
+              ${p.oldPrice ? `<span class="price-old">${euros(p.oldPrice)}</span>` : ''}
+              <span class="badge badge-success">3× ${euros(Math.round(p.price / 3))} sans frais</span>
+            </div>
+            ${stockNote(p)}
+            <div class="buy-row">
+              <div class="qty">
+                <button type="button" id="qtyMinus" aria-label="Diminuer">${icon('minus')}</button>
+                <input id="qtyInput" type="number" min="1" max="${Math.max(1, p.stock)}" value="${Math.max(1, Math.min(quantity, p.stock || 0))}" aria-label="Quantité">
+                <button type="button" id="qtyPlus" aria-label="Augmenter">${icon('plus')}</button>
+              </div>
+              <button class="btn btn-primary" type="button" id="addBtn" ${p.stock <= 0 ? 'disabled' : ''}>${icon('cart')} ${p.stock <= 0 ? 'Indisponible' : 'Ajouter au panier'}</button>
+            </div>
+            <div class="total-line"><span>Total</span><strong id="lineTotal">${euros(p.price * quantity)}</strong></div>
+            <div class="secure-note">${icon('lock')} Paiement sécurisé · Retours 14 jours · SAV inclus</div>
+          </div>
+
+          <div class="panel card-pad" style="margin-top:1rem">
+            <div class="feature-row" style="border-bottom:0;padding-top:0">
+              <span class="icon-tile">${icon('truck')}</span>
+              <div><strong>Livraison offerte dès 500 €</strong><span>Sinon 4,90 € · Express 24-48 h</span></div>
+            </div>
+            <div class="feature-row" style="border-bottom:0">
+              <span class="icon-tile">${icon('shield')}</span>
+              <div><strong>Garantie ${p.warrantyMonths} mois</strong><span>SAV francophone</span></div>
+            </div>
+            <div class="feature-row" style="border-bottom:0">
+              <span class="icon-tile">${icon('refresh')}</span>
+              <div><strong>Retours gratuits 14 jours</strong><span>Sans justification</span></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+      // Galerie
+      document.getElementById('gallery').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-image]');
+        if (!btn) return;
+        activeImage = Number(btn.dataset.image);
+        document.getElementById('mainImage').src = p.gallery[activeImage];
+        document.querySelectorAll('#gallery button').forEach((b) => b.classList.toggle('active', b === btn));
+      });
+      const media = document.getElementById('mainMedia');
+      media.addEventListener('click', () => media.classList.toggle('expanded'));
+
+      // Onglets
+      document.querySelectorAll('[data-tab]').forEach((btn) => btn.addEventListener('click', () => {
+        activeTab = btn.dataset.tab;
+        document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== activeTab; });
+      }));
+
+      // Quantité
+      const qtyInput = document.getElementById('qtyInput');
+      quantity = Math.max(1, Math.min(quantity, p.stock || 0));
+      const setQty = (value) => {
+        quantity = Math.max(1, Math.min(p.stock || 0, Number(value) || 1));
+        qtyInput.value = quantity;
+        document.getElementById('lineTotal').textContent = euros(p.price * quantity);
+      };
+      qtyInput.addEventListener('change', (e) => setQty(e.target.value));
+      document.getElementById('qtyMinus').addEventListener('click', () => setQty(quantity - 1));
+      document.getElementById('qtyPlus').addEventListener('click', () => setQty(quantity + 1));
+
+      // Ajout panier
+      document.getElementById('addBtn').addEventListener('click', async (e) => {
+        const btn = e.currentTarget;
+        btn.classList.add('is-disabled');
+        const label = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner"></span> Ajout…';
+        try {
+          await addToCart(p.id, quantity);
+        } catch (err) {
+          toast(err.message, 'error');
+        } finally {
+          btn.innerHTML = label;
+          btn.classList.remove('is-disabled');
+        }
+      });
+
+      renderReviews(p);
+    }
+
+    function renderReviews(p) {
+      const host = document.getElementById('reviewsPanel');
+      const items = data.reviews || [];
+      const breakdown = Object.fromEntries((data.breakdown || []).map((b) => [b.rating, b.n]));
+      host.innerHTML = `
+        <div class="rating-summary">
+          <div>
+            <div class="rating-big">${Number(p.rating).toFixed(1)}</div>
+            ${stars(p.rating)}
+            <div class="muted" style="font-size:.82rem">${p.reviewCount} avis vérifiés</div>
+          </div>
+          <div class="rating-bars">
+            ${[5, 4, 3, 2, 1].map((r) => {
+              const n = breakdown[r] || 0;
+              const pct = items.length ? Math.round((n / items.length) * 100) : 0;
+              return `<div class="bar"><span>${r} ★</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span>${n}</span></div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div id="reviewList">
+          ${items.length ? items.map((r) => `
+            <article class="review">
+              <div class="review-head">
+                <span class="review-avatar">${esc(r.author[0])}</span>
+                <div>
+                  <strong style="font-size:.92rem">${esc(r.author)}</strong>
+                  ${r.verified ? '<span class="badge badge-success" style="margin-left:.4rem">Achat vérifié</span>' : ''}
+                  <div class="muted" style="font-size:.78rem">${dateFr(r.createdAt)}</div>
+                </div>
+                <span style="margin-left:auto">${stars(r.rating)}</span>
+              </div>
+              ${r.title ? `<strong>${esc(r.title)}</strong>` : ''}
+              <p class="muted" style="margin:.25rem 0 0">${esc(r.body)}</p>
+            </article>`).join('') : '<p class="muted">Aucun avis pour le moment.</p>'}
+        </div>
+        <form id="reviewForm" class="card card-pad" style="margin-top:1rem;background:var(--bg-2)">
+          <h4 style="margin-top:0">Laisser un avis</h4>
+          <p class="muted" style="font-size:.85rem">${state.user ? 'Partagez votre expérience avec ce produit.' : 'Connectez-vous pour publier un avis.'}</p>
+          <div class="form-grid">
+            <div class="field">
+              <label for="reviewName">Votre nom</label>
+              <input class="input" id="reviewName" name="author" required value="${esc(state.user ? `${state.user.firstName} ${state.user.lastName[0]}.` : '')}">
+              <span class="field-error" data-error="author"></span>
+            </div>
+            <div class="field">
+              <label for="reviewRating">Note</label>
+              <select class="select" id="reviewRating" name="rating">
+                <option value="5">5 — Excellent</option>
+                <option value="4">4 — Très bien</option>
+                <option value="3">3 — Correct</option>
+                <option value="2">2 — Moyen</option>
+                <option value="1">1 — Décevant</option>
+              </select>
+            </div>
+            <div class="field span-2">
+              <label for="reviewTitle">Titre</label>
+              <input class="input" id="reviewTitle" name="title" maxlength="120">
+            </div>
+            <div class="field span-2">
+              <label for="reviewBody">Votre avis</label>
+              <textarea class="textarea" id="reviewBody" name="body" maxlength="2000" rows="4"></textarea>
+            </div>
+          </div>
+          <button class="btn btn-primary" type="submit">Publier l’avis</button>
+        </form>`;
+
+      document.getElementById('reviewForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!state.user) {
+          toast('Connectez-vous pour publier un avis.', 'info');
+          location.href = `/connexion?next=${encodeURIComponent(location.pathname)}`;
+          return;
+        }
+        const form = event.currentTarget;
+        const payload = Object.fromEntries(new FormData(form).entries());
+        try {
+          await api.post(`/api/products/${slug}/reviews`, payload);
+          toast('Merci, votre avis a été publié !', 'success');
+          const fresh = await api.get(`/api/products/${slug}`);
+          data = fresh;
+          rerender();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+
+    function rerender() {
+      const sticky = document.querySelector('.buy-box')?.getBoundingClientRect().top;
+      renderProduct(data.product);
+      if (sticky != null && sticky > 120) {
+        document.querySelector('.buy-box')?.scrollIntoView({ block: 'nearest' });
+      }
+    }
+
+    async function boot() {
+      await mountChrome();
+      try {
+        data = await api.get(`/api/products/${slug}`);
+      } catch (err) {
+        root.innerHTML = `<div class="empty-state">${icon('search')}<h2>Produit introuvable</h2><p class="muted">${esc(err.message)}</p><a class="btn btn-primary" href="/catalogue">Retour au catalogue</a></div>`;
+        document.getElementById('breadcrumbs').innerHTML = '<a href="/">Accueil</a><span>/</span><a href="/catalogue">Catalogue</a>';
+        return;
+      }
+      const preset = Number(new URLSearchParams(location.search).get('qty'));
+      quantity = Number.isFinite(preset) && preset > 0 ? preset : 1;
+      renderProduct(data.product);
+      if (data.related && data.related.length) {
+        document.getElementById('relatedSection').hidden = false;
+        renderProducts(document.getElementById('relatedGrid'), data.related);
+      }
+    }
+
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalogue — NovaTech</title>
+  <meta name="description" content="Tous les ordinateurs, écrans, composants et accessoires NovaTech. Filtrez par catégorie, marque et budget.">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+  <link rel="stylesheet" href="/assets/css/catalog.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main">
+    <section class="catalog-head container">
+      <div class="breadcrumbs"><a href="/">Accueil</a><span>/</span><span>Catalogue</span></div>
+      <div class="section-head" style="margin-bottom:1rem">
+        <div>
+          <span class="eyebrow">Boutique</span>
+          <h1 class="section-title" id="catalogTitle">Tout le catalogue</h1>
+          <p id="catalogIntro">37 références sélectionnées, testées et garanties par NovaTech.</p>
+        </div>
+        <div class="filters" id="quickFilters"></div>
+      </div>
+      <form class="catalog-toolbar" id="toolbar">
+        <div class="search input-group">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input class="input" type="search" name="q" id="searchInput" placeholder="Rechercher un produit, une marque…" aria-label="Rechercher">
+        </div>
+        <select class="select" id="sortSelect" aria-label="Trier les résultats">
+          <option value="featured">Pertinence</option>
+          <option value="price-asc">Prix croissant</option>
+          <option value="price-desc">Prix décroissant</option>
+          <option value="rating">Mieux notés</option>
+          <option value="newest">Nouveautés</option>
+          <option value="name">Nom (A-Z)</option>
+        </select>
+        <button class="btn btn-ghost btn-sm" type="button" id="filtersToggle">Filtres</button>
+      </form>
+    </section>
+
+    <section class="container">
+      <div class="catalog-layout">
+        <aside class="filter-panel panel card-pad" id="filterPanel" aria-label="Filtres">
+          <div class="between">
+            <h4 style="margin:0">Catégories</h4>
+            <button class="link-danger" type="button" id="resetFilters">Réinitialiser</button>
+          </div>
+          <div class="filters" id="categoryFilters" style="margin-top:.75rem;flex-direction:column;align-items:stretch"></div>
+
+          <h4>Marques</h4>
+          <div class="filters" id="brandFilters" style="flex-direction:column;align-items:stretch"></div>
+
+          <h4>Budget</h4>
+          <div class="price-inputs">
+            <input class="input" type="number" min="0" step="50" id="minPrice" placeholder="Min €" aria-label="Prix minimum">
+            <input class="input" type="number" min="0" step="50" id="maxPrice" placeholder="Max €" aria-label="Prix maximum">
+          </div>
+          <div class="filters" id="priceRanges" style="margin-top:.6rem;flex-direction:column;align-items:stretch"></div>
+
+          <h4>Disponibilité</h4>
+          <label class="checkbox"><input type="checkbox" id="inStock"> En stock uniquement</label>
+          <label class="checkbox" style="margin-top:.5rem"><input type="checkbox" id="onlyNew"> Nouveautés</label>
+        </aside>
+
+        <div>
+          <div class="results-bar">
+            <span id="resultsCount">Chargement…</span>
+            <span id="activeFilters" class="wrap"></span>
+          </div>
+          <div class="filters" id="activeChips" style="margin-bottom:1rem"></div>
+          <div class="product-grid" id="productGrid">
+            <div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div>
+            <div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div><div class="skeleton" style="height:360px"></div>
+          </div>
+          <nav class="pagination" id="pagination" aria-label="Pagination"></nav>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, icon, mountChrome, state, renderProducts, debounce, qs, toast } from '/assets/js/app.js';
+
+    const PRICE_RANGES = [
+      { label: 'Moins de 500 €', min: 0, max: 50000 },
+      { label: '500 € – 1 000 €', min: 50000, max: 100000 },
+      { label: '1 000 € – 1 500 €', min: 100000, max: 150000 },
+      { label: '1 500 € et plus', min: 150000, max: '' }
+    ];
+
+    const filters = {
+      category: '',
+      brands: [],
+      q: '',
+      min: '',
+      max: '',
+      sort: 'featured',
+      stock: false,
+      isNew: false,
+      page: 1,
+      perPage: 12
+    };
+
+    let categories = [];
+    let brands = [];
+
+    function readFromUrl() {
+      const p = new URLSearchParams(location.search);
+      filters.category = p.get('category') || '';
+      filters.brands = (p.get('brand') || '').split(',').filter(Boolean);
+      filters.q = p.get('q') || '';
+      filters.min = p.get('min') || '';
+      filters.max = p.get('max') || '';
+      filters.sort = p.get('sort') || 'featured';
+      filters.stock = p.get('stock') === '1';
+      filters.isNew = p.get('new') === '1';
+      filters.page = Number(p.get('page')) || 1;
+    }
+
+    function writeToUrl() {
+      const params = {
+        category: filters.category,
+        brand: filters.brands.join(','),
+        q: filters.q,
+        min: filters.min,
+        max: filters.max,
+        sort: filters.sort !== 'featured' ? filters.sort : '',
+        stock: filters.stock ? '1' : '',
+        new: filters.isNew ? '1' : '',
+        page: filters.page > 1 ? filters.page : ''
+      };
+      history.replaceState(null, '', '/catalogue' + qs(params));
+    }
+
+    function syncControls() {
+      document.getElementById('searchInput').value = filters.q;
+      document.getElementById('sortSelect').value = filters.sort;
+      document.getElementById('minPrice').value = filters.min ? filters.min / 100 : '';
+      document.getElementById('maxPrice').value = filters.max ? filters.max / 100 : '';
+      document.getElementById('inStock').checked = filters.stock;
+      document.getElementById('onlyNew').checked = filters.isNew;
+    }
+
+    function renderFilterLists() {
+      const catHost = document.getElementById('categoryFilters');
+      catHost.innerHTML = [
+        `<button class="chip ${!filters.category ? 'active' : ''}" data-category="">Tout le catalogue</button>`,
+        ...categories.map((c) => `<button class="chip ${filters.category === c.slug ? 'active' : ''}" data-category="${esc(c.slug)}">${esc(c.name)} <span class="count">${c.productCount}</span></button>`)
+      ].join('');
+      catHost.querySelectorAll('[data-category]').forEach((btn) => btn.addEventListener('click', () => {
+        filters.category = btn.dataset.category;
+        filters.page = 1;
+        update();
+      }));
+
+      document.getElementById('brandFilters').innerHTML = brands.map((b) => `
+        <label class="checkbox"><input type="checkbox" data-brand="${esc(b.slug)}" ${filters.brands.includes(b.slug) ? 'checked' : ''}> ${esc(b.name)} <span class="count dim" style="font-size:.75rem">${b.productCount}</span></label>`).join('');
+      document.querySelectorAll('[data-brand]').forEach((input) => input.addEventListener('change', () => {
+        filters.brands = [...document.querySelectorAll('[data-brand]:checked')].map((i) => i.dataset.brand);
+        filters.page = 1;
+        update();
+      }));
+
+      document.getElementById('priceRanges').innerHTML = PRICE_RANGES.map((r) => {
+        const active = String(filters.min) === String(r.min) && String(filters.max) === String(r.max);
+        return `<button class="chip ${active ? 'active' : ''}" data-min="${r.min}" data-max="${r.max}">${r.label}</button>`;
+      }).join('');
+      document.querySelectorAll('[data-min]').forEach((btn) => btn.addEventListener('click', () => {
+        filters.min = btn.dataset.min;
+        filters.max = btn.dataset.max;
+        filters.page = 1;
+        syncControls();
+        update();
+      }));
+
+      document.getElementById('quickFilters').innerHTML = [
+        `<button class="chip ${!filters.category && !filters.brands.length ? 'active' : ''}" data-quick="">Tous</button>`,
+        ...categories.map((c) => `<button class="chip ${filters.category === c.slug ? 'active' : ''}" data-quick="${esc(c.slug)}">${esc(c.name)}</button>`)
+      ].join('');
+      document.querySelectorAll('[data-quick]').forEach((btn) => btn.addEventListener('click', () => {
+        filters.category = btn.dataset.quick;
+        filters.page = 1;
+        update();
+      }));
+    }
+
+    function renderChips() {
+      const chips = [];
+      if (filters.category) {
+        const cat = categories.find((c) => c.slug === filters.category);
+        chips.push({ label: cat ? cat.name : filters.category, clear: () => { filters.category = ''; } });
+      }
+      filters.brands.forEach((slug) => {
+        const b = brands.find((x) => x.slug === slug);
+        chips.push({ label: b ? b.name : slug, clear: () => { filters.brands = filters.brands.filter((s) => s !== slug); } });
+      });
+      if (filters.q) chips.push({ label: `« ${filters.q} »`, clear: () => { filters.q = ''; } });
+      if (filters.min || filters.max) chips.push({ label: `${filters.min ? filters.min / 100 : 0} € – ${filters.max ? filters.max / 100 : '∞'} €`, clear: () => { filters.min = ''; filters.max = ''; } });
+      if (filters.stock) chips.push({ label: 'En stock', clear: () => { filters.stock = false; } });
+      if (filters.isNew) chips.push({ label: 'Nouveautés', clear: () => { filters.isNew = false; } });
+
+      const host = document.getElementById('activeChips');
+      host.innerHTML = chips.map((c, i) => `<button class="chip active" data-chip="${i}">${esc(c.label)} ${icon('close')}</button>`).join('');
+      host.querySelectorAll('[data-chip]').forEach((btn) => btn.addEventListener('click', () => {
+        chips[Number(btn.dataset.chip)].clear();
+        filters.page = 1;
+        syncControls();
+        update();
+      }));
+    }
+
+    function renderTitle(total) {
+      const cat = categories.find((c) => c.slug === filters.category);
+      document.getElementById('catalogTitle').textContent = cat ? cat.name : 'Tout le catalogue';
+      document.getElementById('catalogIntro').textContent = cat ? cat.description : 'Ordinateurs portables, PC gaming assemblés à la main, écrans et composants, testés par nos techniciens.';
+      document.getElementById('resultsCount').textContent = total ? `${total} produit${total > 1 ? 's' : ''}` : 'Aucun produit';
+    }
+
+    async function load() {
+      const { items, total, page, pages } = await api.get('/api/products' + qs({
+        category: filters.category,
+        brand: filters.brands.join(','),
+        q: filters.q,
+        min: filters.min,
+        max: filters.max,
+        sort: filters.sort,
+        stock: filters.stock ? '1' : '',
+        new: filters.isNew ? '1' : '',
+        page: filters.page,
+        perPage: filters.perPage
+      }));
+      renderTitle(total);
+      const grid = document.getElementById('productGrid');
+      if (!items.length) {
+        grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1">${icon('search')}<h3>Aucun produit ne correspond à votre recherche</h3><p class="muted">Essayez d’élargir vos critères ou de réinitialiser les filtres.</p><button class="btn btn-primary" data-reset>Tout réafficher</button></div>`;
+        grid.querySelector('[data-reset]').addEventListener('click', resetAll);
+      } else {
+        renderProducts(grid, items);
+      }
+      const pag = document.getElementById('pagination');
+      pag.innerHTML = pages > 1 ? Array.from({ length: pages }, (_, i) => `<button data-page="${i + 1}" class="${i + 1 === page ? 'active' : ''}" aria-label="Page ${i + 1}">${i + 1}</button>`).join('') : '';
+      pag.querySelectorAll('[data-page]').forEach((btn) => btn.addEventListener('click', () => {
+        filters.page = Number(btn.dataset.page);
+        update();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }));
+      renderFilterLists();
+      renderChips();
+      syncControls();
+    }
+
+    function update() {
+      writeToUrl();
+      load().catch((err) => toast(err.message, 'error'));
+    }
+
+    function resetAll() {
+      Object.assign(filters, { category: '', brands: [], q: '', min: '', max: '', sort: 'featured', stock: false, isNew: false, page: 1 });
+      update();
+    }
+
+    async function boot() {
+      await mountChrome();
+      categories = state.bootstrap?.categories || [];
+      brands = state.bootstrap?.brands || [];
+      readFromUrl();
+      syncControls();
+
+      document.getElementById('toolbar').addEventListener('submit', (e) => e.preventDefault());
+      document.getElementById('searchInput').addEventListener('input', debounce((e) => {
+        filters.q = e.target.value.trim();
+        filters.page = 1;
+        update();
+      }, 300));
+      document.getElementById('sortSelect').addEventListener('change', (e) => { filters.sort = e.target.value; filters.page = 1; update(); });
+      document.getElementById('minPrice').addEventListener('input', debounce((e) => { filters.min = e.target.value ? Number(e.target.value) * 100 : ''; filters.page = 1; update(); }, 400));
+      document.getElementById('maxPrice').addEventListener('input', debounce((e) => { filters.max = e.target.value ? Number(e.target.value) * 100 : ''; filters.page = 1; update(); }, 400));
+      document.getElementById('inStock').addEventListener('change', (e) => { filters.stock = e.target.checked; filters.page = 1; update(); });
+      document.getElementById('onlyNew').addEventListener('change', (e) => { filters.isNew = e.target.checked; filters.page = 1; update(); });
+      document.getElementById('resetFilters').addEventListener('click', resetAll);
+      document.getElementById('filtersToggle').addEventListener('click', () => document.getElementById('filterPanel').classList.toggle('open'));
+
+      await load();
+      window.addEventListener('popstate', () => { readFromUrl(); load(); });
+    }
+
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

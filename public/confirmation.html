@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Commande confirmée — NovaTech</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/shop.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main" class="container">
+    <div id="confirmRoot">
+      <div class="skeleton" style="height:380px"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer" data-footer></footer>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, toast, dateFr, state } from '/assets/js/app.js';
+
+    const number = location.pathname.split('/').filter(Boolean).pop();
+    const root = document.getElementById('confirmRoot');
+
+    async function boot() {
+      await mountChrome();
+      let order;
+      // Le client connecté accède directement à ses commandes (aucune saisie d’e-mail).
+      try {
+        ({ order } = await api.get(`/api/orders/${encodeURIComponent(number)}?email=${encodeURIComponent(new URLSearchParams(location.search).get('email') || '')}`));
+      } catch (err) {
+        if (state.user) {
+          try {
+            const mine = await api.get('/api/orders/mine');
+            order = mine.items.find((o) => o.number === number);
+          } catch { /* ignoré */ }
+        }
+        if (!order) {
+          root.innerHTML = `
+          <div class="confirm-hero">
+            <div class="confirm-icon" style="background:rgba(251,191,36,.12);color:var(--warning);border-color:rgba(251,191,36,.3)">${icon('lock')}</div>
+            <h1>Commande protégée</h1>
+            <p class="muted">${esc(err.message)}</p>
+            <form class="track-form" id="unlockForm" style="max-width:420px;margin:1rem auto 0">
+              <input class="input" id="confirmEmail" type="email" placeholder="E-mail utilisé pour la commande" required>
+              <button class="btn btn-primary" type="submit">Afficher</button>
+            </form>
+            <p class="muted" style="margin-top:1.5rem">Ou <a href="/connexion?next=${encodeURIComponent(`/confirmation/${number}`)}" style="color:var(--primary)">connectez-vous</a> pour retrouver toutes vos commandes.</p>
+          </div>`;
+          document.getElementById('unlockForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            location.href = `/confirmation/${encodeURIComponent(number)}?email=${encodeURIComponent(e.target.querySelector('input').value)}`;
+          });
+          return;
+        }
+      }
+
+      document.title = `Commande ${order.number} confirmée — NovaTech`;
+      root.innerHTML = `
+      <section class="confirm-hero">
+        <div class="confirm-icon">${icon('checkCircle')}</div>
+        <h1 class="section-title">Merci ${esc(order.firstName)}, votre commande est confirmée !</h1>
+        <p class="muted">Un e-mail de confirmation a été envoyé à <b>${esc(order.email)}</b>.</p>
+        <div class="order-number">${esc(order.number)}</div>
+        <p class="dim">Passée le ${dateFr(order.createdAt, { time: true })}</p>
+        <div class="wrap" style="justify-content:center;margin-top:1rem">
+          <a class="btn btn-primary" href="/suivi?number=${esc(order.number)}&email=${encodeURIComponent(order.email)}">Suivre ma commande</a>
+          <a class="btn btn-ghost" href="/catalogue">Continuer mes achats</a>
+        </div>
+      </section>
+
+      <div class="card card-pad" style="margin-bottom:3rem">
+        <div class="between" style="margin-bottom:1rem">
+          <h3 style="margin:0">Détail de la commande</h3>
+          <span class="badge badge-success">${esc(order.statusLabel)}</span>
+        </div>
+        ${order.items.map((i) => `
+          <div class="summary-item">
+            <img src="${esc(i.image)}" alt="">
+            <div><div style="font-weight:600">${esc(i.name)}</div><div class="dim" style="font-size:.78rem">${i.config ? 'Configuration sur mesure' : `Réf. ${esc(i.sku)}`}</div></div>
+            <span class="qty-badge">×${i.quantity}</span>
+            <span style="min-width:90px;text-align:right">${euros(i.unitPrice * i.quantity)}</span>
+          </div>`).join('')}
+        <div class="rating-summary" style="margin-top:1.5rem;align-items:flex-start;flex-direction:column;gap:.3rem">
+          <div class="summary-row" style="width:100%"><span>Sous-total</span><span>${euros(order.subtotal)}</span></div>
+          ${order.discount ? `<div class="summary-row discount" style="width:100%"><span>Remise ${esc(order.couponCode || '')}</span><span>-${euros(order.discount)}</span></div>` : ''}
+          <div class="summary-row" style="width:100%"><span>${esc(order.shippingLabel)}</span><span>${order.shipping ? euros(order.shipping) : 'Offerte'}</span></div>
+          <div class="summary-row total" style="width:100%"><span>Total payé</span><span>${euros(order.total)}</span></div>
+        </div>
+        <div class="order-summary-grid" style="margin-top:1.5rem">
+          <div>
+            <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Adresse de livraison</h4>
+            <p class="muted" style="margin:0">${esc(order.firstName)} ${esc(order.lastName)}<br>${esc(order.address)}${order.address2 ? `<br>${esc(order.address2)}` : ''}<br>${esc(order.postalCode)} ${esc(order.city)}, ${esc(order.country)}</p>
+          </div>
+          <div>
+            <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Paiement</h4>
+            <p class="muted" style="margin:0">${order.paymentMethod === 'card' ? 'Carte bancaire' : order.paymentMethod === 'paypal' ? 'PayPal' : 'Virement bancaire'}<br>Total : <b>${euros(order.total)}</b></p>
+          </div>
+        </div>
+      </div>`;
+      localStorage.setItem('nvt-last-order', order.number);
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>

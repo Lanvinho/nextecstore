@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-hidden="true">
+  <defs>
+    <linearGradient id="bgg319" x1="0" y1="0" x2="1" y2="1" gradientTransform="rotate(54 .5 .5)">
+      <stop offset="0" stop-color="#070c16"/>
+      <stop offset=".55" stop-color="#0b1424"/>
+      <stop offset="1" stop-color="#101d33"/>
+    </linearGradient>
+    <radialGradient id="halog319" cx=".72" cy=".18" r=".85">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity=".32"/>
+      <stop offset=".45" stop-color="#38bdf8" stop-opacity=".08"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="metalg319" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3c4c66"/>
+      <stop offset=".35" stop-color="#1a2538"/>
+      <stop offset=".7" stop-color="#2a3850"/>
+      <stop offset="1" stop-color="#111a2b"/>
+    </linearGradient>
+    <linearGradient id="screeng319" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#0f1e3a"/>
+      <stop offset="1" stop-color="#070d18"/>
+    </linearGradient>
+    <linearGradient id="glossg319" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="specg319" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blurg319" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <filter id="softg319" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <pattern id="gridg319" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#ffffff" stroke-opacity=".035"/>
+    </pattern>
+  </defs>
+  <rect width="800" height="600" fill="url(#bgg319)"/>
+  <rect width="800" height="600" fill="url(#gridg319)"/>
+  <rect width="800" height="600" fill="url(#halog319)"/>
+  <ellipse cx="400" cy="500" rx="190" ry="22" fill="#000" opacity=".5" filter="url(#sh319)"/><g transform="translate(400 285) scale(1.42) translate(-400 -268)">
+  <g>
+    <rect x="159" y="92" width="482" height="304" rx="20" fill="#0a1220" stroke="#2b3b55" stroke-width="2"/>
+    <rect x="165" y="104" width="470" height="278" rx="14" fill="#050a12"/>
+    <rect x="179" y="118" width="442" height="250" rx="8" fill="url(#screen319)"/>
+    <g clip-path="none">
+      <circle cx="545" cy="170" r="120" fill="#38bdf8" opacity=".25" filter="url(#blur319)"/>
+      <circle cx="275" cy="330" r="90" fill="#22d3ee" opacity=".18" filter="url(#blur319)"/>
+      <path d="M195 330 Q 335 180 595 350" stroke="#ffffff" stroke-opacity=".25" fill="none" stroke-width="2"/>
+      <path d="M195 300 Q 355 160 595 315" stroke="#ffffff" stroke-opacity=".12" fill="none" stroke-width="1.5"/>
+      <text x="211" y="355" fill="#ffffff" fill-opacity=".82" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="6" font-weight="600">NOVATECH</text>
+      <text x="211" y="390" fill="#ffffff" fill-opacity=".5" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2">PERFORMANCE SERIES</text>
+    </g>
+    <rect x="179" y="118" width="442" height="250" rx="8" fill="url(#gloss319)" opacity=".5"/>
+    <path d="M131 396 L205 396 L199 388 L601 388 L595 396 L669 396 L661 424 Q 655 432 625 432 L175 432 Q 145 432 139 424 Z" fill="url(#metal319)" stroke="#3b4d69" stroke-width="1.2"/>
+    <path d="M207 400 L593 400 L587 414 L213 414 Z" fill="#0a111c" opacity=".8"/>
+    <rect x="221" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="257" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="293" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="329" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="365" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="401" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="437" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="473" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="509" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="545" y="401" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="221" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="257" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="293" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="329" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="365" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="401" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="437" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="473" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="509" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="545" y="408" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.14"/><rect x="221" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="257" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="293" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="329" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="365" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="401" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="437" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="473" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="509" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/><rect x="545" y="415" width="28" height="4" rx="1.5" fill="#ffffff" opacity="0.1"/>
+    <rect x="356" y="421" width="88" height="4" rx="2" fill="#ffffff" opacity=".16"/>
+    <circle cx="615" cy="106" r="2" fill="#38bdf8"/>
+  </g></g>
+</svg>

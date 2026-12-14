@@ -1,0 +1,20 @@
+# Dépendances (le projet n’en utilise aucune, mais on garde l’ignore par principe)
+node_modules/
+
+# Base SQLite de développement et fichiers associés (recréés au démarrage)
+data/novatech.db
+data/novatech.db-shm
+data/novatech.db-wal
+data/.session-secret
+data/*.log
+
+# Secrets / configuration locale
+.env
+.env.*
+*.pem
+*.key
+
+# Divers
+.DS_Store
+Thumbs.db
+*.tmp

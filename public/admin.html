@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administration — NovaTech</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/css/styles.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <header class="site-header" data-header></header>
+
+  <main id="main">
+    <div id="adminRoot">
+      <div class="container"><div class="skeleton" style="height:380px;margin-block:2rem"></div></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { api, esc, euros, icon, mountChrome, state, toast, dateFr, clearFieldErrors, showFieldErrors } from '/assets/js/app.js';
+
+    const root = document.getElementById('adminRoot');
+    const SECTIONS = [
+      { id: 'dashboard', label: 'Tableau de bord', icon: 'chart' },
+      { id: 'orders', label: 'Commandes', icon: 'receipt' },
+      { id: 'products', label: 'Catalogue', icon: 'package' },
+      { id: 'customers', label: 'Clients', icon: 'users' },
+      { id: 'coupons', label: 'Codes promo', icon: 'gift' }
+    ];
+    const STATUS_OPTIONS = [
+      ['pending', 'En attente'], ['paid', 'Payée'], ['preparing', 'En préparation'],
+      ['shipped', 'Expédiée'], ['delivered', 'Livrée'], ['cancelled', 'Annulée'], ['refunded', 'Remboursée']
+    ];
+    let current = 'dashboard';
+
+    function shell(content) {
+      return `
+      <div class="admin-shell">
+        <nav class="admin-nav" aria-label="Administration">
+          <div class="muted" style="font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;padding:.4rem .85rem .8rem">Espace admin</div>
+          ${SECTIONS.map((s) => `<button type="button" data-section="${s.id}" class="${s.id === current ? 'active' : ''}">${icon(s.icon)} ${s.label}</button>`).join('')}
+          <div style="margin-top:auto;padding:.5rem .85rem">
+            <a class="btn btn-ghost btn-sm btn-block" href="/">${icon('home')} Voir la boutique</a>
+          </div>
+        </nav>
+        <div class="admin-main">${content}</div>
+      </div>`;
+    }
+
+    function bindNav() {
+      document.querySelectorAll('[data-section]').forEach((btn) => btn.addEventListener('click', () => {
+        current = btn.dataset.section;
+        location.hash = current;
+        render(current);
+      }));
+    }
+
+    /* -------------------------------- Dashboard ------------------------------ */
+    async function renderDashboard() {
+      const s = await api.get('/api/admin/stats');
+      const max = Math.max(1, ...s.daily.map((d) => d.revenue));
+      const statuses = Object.entries(s.byStatus);
+      root.innerHTML = shell(`
+        <div class="admin-title">
+          <div><h1 class="section-title" style="margin:0">Tableau de bord</h1><span class="muted" style="font-size:.86rem">Vue d’ensemble de la boutique — ${dateFr(new Date().toISOString())}</span></div>
+          <span class="badge badge-success">Système opérationnel</span>
+        </div>
+        <div class="kpi-grid">
+          <div class="kpi"><span>${icon('receipt')} Chiffre d’affaires</span><strong>${euros(s.revenue)}</strong><small>commandes payées incluses</small></div>
+          <div class="kpi"><span>${icon('package')} Commandes</span><strong>${s.ordersCount}</strong><small>panier moyen ${euros(s.averageBasket)}</small></div>
+          <div class="kpi"><span>${icon('users')} Clients</span><strong>${s.customers}</strong><small>comptes enregistrés</small></div>
+          <div class="kpi"><span>${icon('grid')} Produits actifs</span><strong>${s.products}</strong><small>${s.lowStock.length} en stock faible</small></div>
+        </div>
+        <div class="admin-two-col">
+          <div class="card card-pad">
+            <div class="between"><h3 style="margin:0">Ventes (14 derniers jours)</h3><span class="muted" style="font-size:.8rem">Total ${euros(s.daily.reduce((a, d) => a + d.revenue, 0))}</span></div>
+            <div class="chart" style="margin-top:1.5rem">
+              ${s.daily.map((d) => `<div class="bar" style="height:${Math.max(3, Math.round((d.revenue / max) * 100))}%" data-label="${d.date.slice(5)}" title="${d.date} — ${euros(d.revenue)} (${d.orders} cmd)"></div>`).join('')}
+            </div>
+            <div style="height:26px"></div>
+          </div>
+          <div class="card card-pad">
+            <h3 style="margin-top:0">Commandes par statut</h3>
+            ${statuses.length ? statuses.map(([status, n]) => `
+              <div class="summary-row"><span><span class="badge badge-${status === 'delivered' ? 'success' : status === 'cancelled' ? 'danger' : status === 'pending' ? 'warning' : 'info'}">${status}</span></span><span>${n}</span></div>`).join('') : '<p class="muted">Aucune commande.</p>'}
+            <h3 style="margin-top:1.2rem;font-size:.9rem">Stock faible</h3>
+            ${s.lowStock.length ? s.lowStock.map((p) => `<div class="summary-row" style="font-size:.86rem"><span>${esc(p.name)}</span><span class="badge ${p.stock === 0 ? 'badge-danger' : 'badge-warning'}">${p.stock}</span></div>`).join('') : '<p class="muted" style="font-size:.85rem">Tous les stocks sont sains.</p>'}
+          </div>
+        </div>
+        <div class="admin-two-col" style="margin-top:1rem">
+          <div class="card card-pad">
+            <h3 style="margin-top:0">Dernières commandes</h3>
+            <div class="table-wrap" style="border:0;background:none">
+              <table class="data-table">
+                <thead><tr><th>N°</th><th>Client</th><th>Total</th><th>Statut</th><th></th></tr></thead>
+                <tbody>
+                  ${s.recent.map((o) => `<tr>
+                    <td style="font-family:var(--mono)">${esc(o.number)}</td>
+                    <td>${esc(o.firstName)} ${esc(o.lastName)}<div class="dim" style="font-size:.75rem">${esc(o.email)}</div></td>
+                    <td>${euros(o.total)}</td>
+                    <td><span class="badge badge-info">${esc(o.statusLabel)}</span></td>
+                    <td class="actions"><button class="btn btn-ghost btn-sm" data-open="${o.id}">Ouvrir</button></td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card card-pad">
+            <h3 style="margin-top:0">Meilleures ventes</h3>
+            ${s.topProducts.length ? s.topProducts.map((p, i) => `
+              <div class="summary-item" style="border-bottom:0;padding:.45rem 0">
+                <span class="badge">${i + 1}</span>
+                <div style="flex:1"><div style="font-weight:600;font-size:.88rem">${esc(p.name)}</div><div class="dim" style="font-size:.76rem">${p.qty} vendu(s)</div></div>
+                <strong style="font-size:.88rem">${euros(p.revenue)}</strong>
+              </div>`).join('') : '<p class="muted">Pas encore de ventes.</p>'}
+          </div>
+        </div>`);
+      bindNav();
+      document.querySelectorAll('[data-open]').forEach((btn) => btn.addEventListener('click', () => openOrder(Number(btn.dataset.open))));
+    }
+
+    /* --------------------------------- Orders -------------------------------- */
+    let ordersState = { q: '', status: '' };
+
+    async function renderOrders() {
+      const { items } = await api.get(`/api/admin/orders?q=${encodeURIComponent(ordersState.q)}&status=${ordersState.status}`);
+      root.innerHTML = shell(`
+        <div class="admin-title">
+          <div><h1 class="section-title" style="margin:0">Commandes</h1><span class="muted" style="font-size:.86rem">${items.length} commande(s) affichée(s)</span></div>
+          <div class="row">
+            <input class="input" id="orderSearch" placeholder="Rechercher (n°, e-mail, nom)" value="${esc(ordersState.q)}" style="width:260px">
+            <select class="select" id="orderStatus" style="width:auto">
+              <option value="">Tous les statuts</option>
+              ${STATUS_OPTIONS.map(([v, l]) => `<option value="${v}" ${ordersState.status === v ? 'selected' : ''}>${l}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Commande</th><th>Date</th><th>Client</th><th>Articles</th><th>Total</th><th>Statut</th><th></th></tr></thead>
+            <tbody>
+              ${items.length ? items.map((o) => `<tr>
+                <td style="font-family:var(--mono);font-weight:600">${esc(o.number)}</td>
+                <td>${dateFr(o.createdAt)}</td>
+                <td>${esc(o.firstName)} ${esc(o.lastName)}<div class="dim" style="font-size:.76rem">${esc(o.email)}</div></td>
+                <td>${o.items.reduce((n, i) => n + i.quantity, 0)}</td>
+                <td style="font-weight:600">${euros(o.total)}</td>
+                <td>
+                  <select class="select" data-status="${o.id}" style="padding:.35rem .5rem;font-size:.8rem">
+                    ${STATUS_OPTIONS.map(([v, l]) => `<option value="${v}" ${o.status === v ? 'selected' : ''}>${l}</option>`).join('')}
+                  </select>
+                </td>
+                <td class="actions"><button class="btn btn-ghost btn-sm" data-open="${o.id}">Détail</button></td>
+              </tr>`).join('') : '<tr><td colspan="7" class="muted" style="padding:2rem;text-align:center">Aucune commande ne correspond.</td></tr>'}
+            </tbody>
+          </table>
+        </div>`);
+      bindNav();
+      document.getElementById('orderSearch').addEventListener('input', (e) => {
+        ordersState.q = e.target.value;
+        clearTimeout(window.__oq);
+        window.__oq = setTimeout(renderOrders, 300);
+      });
+      document.getElementById('orderStatus').addEventListener('change', (e) => { ordersState.status = e.target.value; renderOrders(); });
+      document.querySelectorAll('[data-status]').forEach((select) => select.addEventListener('change', async () => {
+        try {
+          await api.patch(`/api/admin/orders/${select.dataset.status}`, { status: select.value });
+          toast('Statut de la commande mis à jour.', 'success');
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+      document.querySelectorAll('[data-open]').forEach((btn) => btn.addEventListener('click', () => openOrder(Number(btn.dataset.open))));
+    }
+
+    async function openOrder(id) {
+      const { items } = await api.get('/api/admin/orders');
+      const order = items.find((o) => o.id === id);
+      if (!order) return;
+      const dialog = document.createElement('div');
+      dialog.className = 'dialog';
+      dialog.innerHTML = `
+        <div class="dialog-card card card-pad" role="dialog" aria-modal="true">
+          <div class="between" style="margin-bottom:1rem">
+            <div><span class="eyebrow">Commande</span><h2 style="margin:.2rem 0 0;font-family:var(--mono)">${esc(order.number)}</h2></div>
+            <button class="btn btn-icon btn-ghost" type="button" data-close aria-label="Fermer">${icon('close')}</button>
+          </div>
+          <div class="order-summary-grid">
+            <div>
+              ${order.items.map((i) => `<div class="summary-item"><img src="${esc(i.image)}" alt=""><div><div style="font-weight:600">${esc(i.name)}</div><div class="dim" style="font-size:.76rem">${esc(i.sku)}</div>${i.config ? `<div class="dim" style="font-size:.74rem">${esc(i.config.summary || 'Config sur mesure')}</div>` : ''}</div><span class="qty-badge">×${i.quantity}</span><strong style="font-size:.86rem">${euros(i.unitPrice * i.quantity)}</strong></div>`).join('')}
+              <div class="summary-row"><span>Livraison (${esc(order.shippingLabel)})</span><span>${order.shipping ? euros(order.shipping) : 'Offerte'}</span></div>
+              ${order.discount ? `<div class="summary-row discount"><span>Remise ${esc(order.couponCode || '')}</span><span>-${euros(order.discount)}</span></div>` : ''}
+              <div class="summary-row total"><span>Total</span><span>${euros(order.total)}</span></div>
+            </div>
+            <div>
+              <h4 style="font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Client</h4>
+              <p class="muted" style="font-size:.88rem">${esc(order.firstName)} ${esc(order.lastName)}<br>${esc(order.email)}<br>${esc(order.phone || '—')}</p>
+              <h4 style="font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Livraison</h4>
+              <p class="muted" style="font-size:.88rem">${esc(order.address)}${order.address2 ? `<br>${esc(order.address2)}` : ''}<br>${esc(order.postalCode)} ${esc(order.city)}</p>
+              ${order.note ? `<div class="alert alert-info" style="font-size:.82rem">${esc(order.note)}</div>` : ''}
+              <h4 style="font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">N° de suivi</h4>
+              <div class="row"><input class="input" id="trackingInput" value="${esc(order.trackingNumber)}" placeholder="6A12NVT…"><button class="btn btn-ghost btn-sm" id="saveTracking">Enregistrer</button></div>
+              <h4 style="font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim);margin-top:1rem">Historique</h4>
+              <ul class="events" style="font-size:.84rem">${order.events.map((e) => `<li>${icon('checkCircle')}<div><strong>${esc(e.label)}</strong><div class="dim" style="font-size:.74rem">${dateFr(e.createdAt, { time: true })}</div></div></li>`).join('')}</ul>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(dialog);
+      const close = () => dialog.remove();
+      dialog.querySelector('[data-close]').addEventListener('click', close);
+      dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+      dialog.querySelector('#saveTracking').addEventListener('click', async () => {
+        try {
+          await api.patch(`/api/admin/orders/${order.id}`, { trackingNumber: dialog.querySelector('#trackingInput').value });
+          toast('Numéro de suivi enregistré.', 'success');
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    }
+
+    /* -------------------------------- Products ------------------------------- */
+    async function renderProducts() {
+      const { items, categories, brands } = await api.get('/api/admin/products');
+      root.innerHTML = shell(`
+        <div class="admin-title">
+          <div><h1 class="section-title" style="margin:0">Catalogue</h1><span class="muted" style="font-size:.86rem">${items.length} produits · ${items.filter((p) => p.stock <= 5).length} stock faible</span></div>
+          <button class="btn btn-primary" type="button" id="newProduct">${icon('plus')} Nouveau produit</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th></th><th>Produit</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Visibilité</th><th></th></tr></thead>
+            <tbody>
+              ${items.map((p) => `<tr>
+                <td style="width:64px"><img src="${esc(p.image)}" alt="" style="width:48px;height:38px;object-fit:cover;border-radius:8px"></td>
+                <td><div style="font-weight:600">${esc(p.name)}</div><div class="dim" style="font-size:.74rem">${esc(p.brand.name)} · ${esc(p.sku)}</div></td>
+                <td>${esc(p.category.name)}</td>
+                <td><input class="input" type="number" min="0" step="0.01" value="${(p.price / 100).toFixed(2)}" data-price="${p.id}" style="width:110px;padding:.4rem .55rem"></td>
+                <td><input class="input" type="number" min="0" value="${p.stock}" data-stock="${p.id}" style="width:80px;padding:.4rem .55rem ${p.stock <= 5 ? ';border-color:var(--warning)' : ''}"></td>
+                <td><label class="checkbox"><input type="checkbox" data-active="${p.id}" ${p.isActive ? 'checked' : ''}> En ligne</label></td>
+                <td class="actions">
+                  <button class="btn btn-ghost btn-sm" data-save="${p.id}">${icon('check')} Enregistrer</button>
+                  <a class="btn btn-ghost btn-sm" href="/produit/${esc(p.slug)}" target="_blank">${icon('eye')}</a>
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="card card-pad" style="margin-top:1rem" id="newProductPanel" hidden>
+          <h3 style="margin-top:0">Ajouter un produit</h3>
+          <form id="productForm" novalidate>
+            <div class="form-grid">
+              <div class="field span-2"><label>Nom du produit</label><input class="input" name="name" required placeholder="NovaTech Vector RTX 4070"><span class="field-error" data-error="name"></span></div>
+              <div class="field"><label>Prix (€)</label><input class="input" name="price" type="number" min="0" step="0.01" required placeholder="1499"><span class="field-error" data-error="price"></span></div>
+              <div class="field"><label>Ancien prix (€, facultatif)</label><input class="input" name="oldPrice" type="number" min="0" step="0.01"></div>
+              <div class="field"><label>Catégorie</label><select class="select" name="categoryId">${categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
+              <div class="field"><label>Marque</label><select class="select" name="brandId">${brands.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
+              <div class="field"><label>Stock</label><input class="input" name="stock" type="number" min="0" value="10"></div>
+              <div class="field"><label>Identifiant URL (facultatif)</label><input class="input" name="slug" placeholder="novatech-vector"></div>
+              <div class="field span-2"><label>Description courte</label><input class="input" name="short" placeholder="Un PC gaming 1440p ultra-silencieux"></div>
+              <div class="field span-2"><label>Description</label><textarea class="textarea" name="description" rows="3"></textarea></div>
+              <div class="field"><label class="checkbox"><input type="checkbox" name="isFeatured"> Mettre en avant</label></div>
+              <div class="field"><label class="checkbox"><input type="checkbox" name="isNew"> Marquer comme nouveauté</label></div>
+            </div>
+            <button class="btn btn-primary" type="submit" id="createProduct">Créer le produit</button>
+          </form>
+        </div>`);
+      bindNav();
+      document.getElementById('newProduct').addEventListener('click', () => {
+        const panel = document.getElementById('newProductPanel');
+        panel.hidden = !panel.hidden;
+        if (!panel.hidden) panel.scrollIntoView({ behavior: 'smooth' });
+      });
+      document.querySelectorAll('[data-save]').forEach((btn) => btn.addEventListener('click', async () => {
+        const id = btn.dataset.save;
+        const payload = {
+          price: Math.round(Number(document.querySelector(`[data-price="${id}"]`).value) * 100),
+          stock: Number(document.querySelector(`[data-stock="${id}"]`).value),
+          isActive: document.querySelector(`[data-active="${id}"]`).checked
+        };
+        try {
+          await api.patch(`/api/admin/products/${id}`, payload);
+          toast('Produit mis à jour.', 'success');
+        } catch (err) { toast(err.message, 'error'); }
+      }));
+      const form = document.getElementById('productForm');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearFieldErrors(form);
+        const raw = Object.fromEntries(new FormData(form).entries());
+        const payload = {
+          name: raw.name,
+          slug: raw.slug,
+          price: raw.price ? Math.round(Number(raw.price) * 100) : -1,
+          oldPrice: raw.oldPrice ? Math.round(Number(raw.oldPrice) * 100) : null,
+          categoryId: Number(raw.categoryId),
+          brandId: Number(raw.brandId),
+          stock: Number(raw.stock || 0),
+          short: raw.short,
+          description: raw.description,
+          isFeatured: form.querySelector('[name="isFeatured"]').checked,
+          isNew: form.querySelector('[name="isNew"]').checked
+        };
+        try {
+          await api.post('/api/admin/products', payload);
+          toast('Produit créé et publié.', 'success');
+          renderProducts();
+        } catch (err) {
+          showFieldErrors(form, err.fields);
+          toast(err.message, 'error');
+        }
+      });
+    }
+
+    /* -------------------------------- Customers ------------------------------ */
+    async function renderCustomers() {
+      const { items } = await api.get('/api/admin/customers');
+      root.innerHTML = shell(`
+        <div class="admin-title"><div><h1 class="section-title" style="margin:0">Clients</h1><span class="muted" style="font-size:.86rem">${items.length} comptes</span></div></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Client</th><th>E-mail</th><th>Téléphone</th><th>Inscrit le</th><th>Commandes</th><th>Total dépensé</th><th>Rôle</th></tr></thead>
+            <tbody>${items.map((u) => `<tr>
+              <td><strong>${esc(u.first_name)} ${esc(u.last_name)}</strong></td>
+              <td>${esc(u.email)}</td>
+              <td>${esc(u.phone || '—')}</td>
+              <td>${dateFr(u.created_at)}</td>
+              <td>${u.orders_count}</td>
+              <td style="font-weight:600">${euros(u.spent)}</td>
+              <td><span class="badge ${u.role === 'admin' ? 'badge-new' : ''}">${u.role === 'admin' ? 'Admin' : 'Client'}</span></td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>`);
+      bindNav();
+    }
+
+    /* --------------------------------- Coupons ------------------------------- */
+    async function renderCoupons() {
+      const { items } = await api.get('/api/admin/coupons');
+      root.innerHTML = shell(`
+        <div class="admin-title"><div><h1 class="section-title" style="margin:0">Codes promo</h1><span class="muted" style="font-size:.86rem">${items.length} codes configurés en base</span></div></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Code</th><th>Type</th><th>Valeur</th><th>Minimum</th><th>Utilisations</th><th>État</th><th>Description</th></tr></thead>
+            <tbody>${items.map((c) => `<tr>
+              <td><button class="btn btn-ghost btn-sm" data-copy="${esc(c.code)}" style="font-family:var(--mono);font-weight:700">${esc(c.code)} ${icon('copy')}</button></td>
+              <td>${c.type === 'percent' ? 'Pourcentage' : 'Montant fixe'}</td>
+              <td>${c.type === 'percent' ? `${c.value} %` : euros(c.value)}</td>
+              <td>${c.min_subtotal_cents ? euros(c.min_subtotal_cents) : '—'}</td>
+              <td>${c.used_count}${c.usage_limit ? ` / ${c.usage_limit}` : ''}</td>
+              <td><span class="badge ${c.active ? 'badge-success' : 'badge-muted'}">${c.active ? 'Actif' : 'Inactif'}</span></td>
+              <td class="muted">${esc(c.description)}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <div class="alert alert-info" style="margin-top:1rem">${icon('sparkles')} Les codes se gèrent dans la table <b>coupons</b> de la base SQLite. Modifier le code source <code>server/seed.js</code> puis supprimer <code>data/novatech.db</code> réinitialise les données de démonstration.</div>`);
+      bindNav();
+      document.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {
+        await navigator.clipboard.writeText(btn.dataset.copy);
+        toast('Code copié !', 'success');
+      }));
+    }
+
+    /* --------------------------------- Router -------------------------------- */
+    async function render(section) {
+      current = section || 'dashboard';
+      try {
+        if (current === 'orders') await renderOrders();
+        else if (current === 'products') await renderProducts();
+        else if (current === 'customers') await renderCustomers();
+        else if (current === 'coupons') await renderCoupons();
+        else await renderDashboard();
+      } catch (err) {
+        if (err.status === 403 || err.status === 401) return accessDenied();
+        toast(err.message, 'error');
+      }
+    }
+
+    function accessDenied() {
+      root.innerHTML = `<div class="auth-shell container"><div class="card card-pad auth-card center">
+        <span class="icon-tile" style="width:56px;height:56px;margin:0 auto 1rem">${icon('lock')}</span>
+        <h1>Accès réservé</h1>
+        <p class="muted">Connectez-vous avec un compte administrateur pour ouvrir le back-office.</p>
+        <div class="demo-hint">Admin de démonstration : <code>admin@novatech.fr</code> / <code>Admin1234!</code></div>
+        <a class="btn btn-primary btn-block" href="/connexion?next=/admin" style="margin-top:1rem">Se connecter</a>
+      </div></div>`;
+    }
+
+    async function boot() {
+      await mountChrome();
+      if (!state.user) return accessDenied();
+      if (state.user.role !== 'admin') return accessDenied();
+      current = location.hash.replace('#', '') || 'dashboard';
+      await render(current);
+    }
+    boot().catch((err) => toast(err.message, 'error'));
+  </script>
+</body>
+</html>
