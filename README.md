@@ -63,7 +63,9 @@ npm run db:status     # état + nombre de produits
 npm run db:console    # ouvre psql sur la base nextecstore (SQL interactif)
 npm run db:import     # copie les données SQLite vers PostgreSQL
 npm run db:setup      # (ré)installe PostgreSQL sans droits administrateur
-npm run db:browse     # ouvre l’explorateur de base dans le navigateur
+npm run db:browse     # consulte la base dans le navigateur (lecture seule)
+npm run db:studio     # DBeaver : voir ET modifier les données (tableur)
+npm run db:sql "…"    # une requête SQL en ligne de commande
 ```
 
 ### Accéder à la base (explorateur intégré)
@@ -89,11 +91,36 @@ par Node et l’accès se fait uniquement depuis cet ordinateur.
 Variables : `DB_BROWSER_PORT` (défaut `8085`), `DB_BROWSER_OPEN=0` pour ne pas
 ouvrir le navigateur.
 
-### Interfaces graphiques pour aller plus loin
+### Modifier les données : DBeaver (tableur)
 
-Pour modifier les données à la main (insertion, suppression, requêtes SQL
-libres), installez un client PostgreSQL : **pgAdmin 4**, **DBeaver** (gratuit)
-ou **DataGrip**. Paramètres de connexion communs :
+```bash
+npm run db:studio
+```
+
+Cette commande télécharge une fois **DBeaver** — logiciel libre, version
+portable (~122 Mo) décompressée dans `data/dbeaver/`, donc sans droits
+administrateur — puis le lance avec la connexion à `nextecstore` déjà
+enregistrée. La langue est réglée sur le français.
+
+Dans DBeaver : double-cliquez sur la table à gauche, puis onglet **Données**
+pour éditer les cellules (ajout, modification, suppression, `Ctrl+S` pour
+enregistrer). L’éditeur SQL permet d’exécuter n’importe quelle requête, avec
+export en CSV.
+
+`node scripts/db-studio.mjs --install` refait le téléchargement si nécessaire.
+
+### Modifier les données : une requête en ligne de commande
+
+```bash
+npm run db:sql                                    # liste des tables et leur volume
+npm run db:sql "SELECT name, stock FROM products" # lecture → tableau
+npm run db:sql "UPDATE products SET stock = 12 WHERE id = 3"
+```
+
+Les commandes détruisant toute la base (`DROP DATABASE`, `DROP SCHEMA`,
+`TRUNCATE`) sont refusées : utilisez `node scripts/pg.mjs reset`.
+
+### Autre client graphique (pgAdmin, DataGrip…)
 
 | Champ | Valeur |
 | --- | --- |

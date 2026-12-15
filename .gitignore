@@ -26,3 +26,8 @@ data/_backup/
 .DS_Store
 Thumbs.db
 *.tmp
+
+# Outils locaux de gestion de base (téléchargés à la demande)
+data/dbeaver/
+data/dbeaver.zip
+data/adminer/
