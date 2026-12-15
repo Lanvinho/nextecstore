@@ -15,7 +15,8 @@
     "db:status": "node scripts/pg.mjs status",
     "db:console": "node scripts/pg.mjs console",
     "db:import": "node scripts/pg-import.mjs",
-    "db:setup": "node scripts/pg-setup.mjs"
+    "db:setup": "node scripts/pg-setup.mjs",
+    "db:browse": "node scripts/db-browser.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

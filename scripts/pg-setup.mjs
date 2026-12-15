@@ -51,8 +51,7 @@ if (process.platform !== 'win32') {
 /* ------------------------------- 1. Binaires ------------------------------- */
 
 if (!fs.existsSync(exe('postgres'))) {
-  const zip = path.join(ROOT, 'data', `postgresql-${VERSION}.zip`);
-  log(`téléchargement de PostgreSQL ${VERSION} (~320 Mo)…`);
+  const zip = path.join(ROOT, 'data', `postgresql-${VERSION}.zip`);  log(`téléchargement de PostgreSQL ${VERSION} (~320 Mo)…`);
   const response = await fetch(URL_ZIP);
   if (!response.ok) fail(`Téléchargement impossible (HTTP ${response.status}) : ${URL_ZIP}`);
   const total = Number(response.headers.get('content-length') || 0);
@@ -67,8 +66,11 @@ if (!fs.existsSync(exe('postgres'))) {
   process.stdout.write('\r            \r');
   log('décompression…');
   fs.mkdirSync(PG_DIR, { recursive: true });
-  const tar = spawnSync('tar', ['-xf', zip, '-C', PG_DIR], { stdio: 'inherit' });
-  if (tar.status !== 0) fail('Décompression impossible (tar est fourni avec Windows 10/11).');
+  // bsdtar de Windows : celui fourni par Git (souvent en tête du PATH)
+  // interprète les chemins absolus comme des hôtes distants.
+  const TAR = process.env.TAR_PATH || path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+  const tar = spawnSync(TAR, ['-xf', path.basename(zip)], { cwd: PG_DIR, stdio: 'inherit' });
+  if (tar.status !== 0) fail('Décompression impossible (tar de Windows indisponible ?).');
   fs.rmSync(zip, { force: true });
   log(`binaires installés dans ${path.relative(ROOT, BIN)}`);
 }

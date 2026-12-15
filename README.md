@@ -63,19 +63,48 @@ npm run db:status     # état + nombre de produits
 npm run db:console    # ouvre psql sur la base nextecstore (SQL interactif)
 npm run db:import     # copie les données SQLite vers PostgreSQL
 npm run db:setup      # (ré)installe PostgreSQL sans droits administrateur
+npm run db:browse     # ouvre l’explorateur de base dans le navigateur
 ```
 
-Réinitialiser PostgreSQL (vide le schéma, les données de démo sont recréées au
-prochain `npm start`) :
+### Accéder à la base (explorateur intégré)
 
 ```bash
-node scripts/pg.mjs reset
+npm run db:browse
 ```
 
-Explorer la base avec une interface graphique : **pgAdmin**, **DBeaver** ou
-**DataGrip** se connectent à `127.0.0.1:5433`, base `nextecstore`, utilisateur
-`postgres`, mot de passe `postgres`. Le fichier `data/postgres.json` contient
-cette adresse.
+Cette commande ouvre <http://127.0.0.1:8085> : une interface locale, en **lecture
+seule**, qui affiche le contenu réel de PostgreSQL (produits, commandes,
+clients, codes promo, stock, avis…). Rien à installer : les pages sont rendues
+par Node et l’accès se fait uniquement depuis cet ordinateur.
+
+| Page | Contenu |
+| --- | --- |
+| `/` | Vue d’ensemble : nombre de lignes par table et produits les plus chers |
+| `/table/products` | Toutes les colonnes de la table `products` |
+| `/table/orders` | Commandes enregistrées |
+| `/table/users` | Comptes clients |
+| `/table/coupons` | Codes promotionnels |
+| `/sql` | Liste complète des 13 tables, avec leur nombre de lignes |
+
+Variables : `DB_BROWSER_PORT` (défaut `8085`), `DB_BROWSER_OPEN=0` pour ne pas
+ouvrir le navigateur.
+
+### Interfaces graphiques pour aller plus loin
+
+Pour modifier les données à la main (insertion, suppression, requêtes SQL
+libres), installez un client PostgreSQL : **pgAdmin 4**, **DBeaver** (gratuit)
+ou **DataGrip**. Paramètres de connexion communs :
+
+| Champ | Valeur |
+| --- | --- |
+| Hôte | `127.0.0.1` |
+| Port | `5433` |
+| Base | `nextecstore` |
+| Utilisateur | `postgres` |
+| Mot de passe | `postgres` |
+
+Ces valeurs sont celles de `data/postgres.json`. Pour une base hébergée
+(serveur distant, service cloud), il suffit de renseigner `DATABASE_URL`.
 
 ### Revenir à SQLite (sans PostgreSQL)
 
@@ -102,9 +131,15 @@ démonstration à un niveau plausible (avec la base et le serveur démarrés).
 
 ### Réinitialiser les données
 
-Avec PostgreSQL, `node scripts/pg.mjs reset` suffit. En SQLite, supprimez le
-fichier puis relancez le serveur : le schéma et les données de démonstration sont
-recréés automatiquement.
+Avec PostgreSQL, la commande suivante vide le schéma (les données de démo sont
+recréées au prochain `npm start`) :
+
+```bash
+node scripts/pg.mjs reset
+```
+
+En SQLite, supprimez le fichier puis relancez le serveur : le schéma et les
+données de démonstration sont recréés automatiquement.
 
 ```powershell
 Remove-Item data/nextecstore.db*
