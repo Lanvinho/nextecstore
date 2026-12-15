@@ -1,5 +1,5 @@
 /* ==========================================================================
-   NovaTech Store — socle applicatif côté client
+   NextecStore — socle applicatif côté client
    ========================================================================== */
 
 export const NT = {};
@@ -8,12 +8,18 @@ export const NT = {};
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ESC[c]);
 
+/**
+ * Formate un montant en francs CFA (XOF).
+ * Les montants sont stockés en « centièmes » (1 000 FCFA = 100000) comme le
+ * veut le reste de l’application, mais le franc CFA ne comporte pas de
+ * sous-unité : on n’affiche jamais de décimales.
+ */
 export const euros = (cents) => new Intl.NumberFormat('fr-FR', {
   style: 'currency',
-  currency: 'EUR',
-  minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-  maximumFractionDigits: 2
-}).format((Number(cents) || 0) / 100);
+  currency: 'XOF',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0
+}).format(Math.round((Number(cents) || 0) / 100));
 
 export const dateFr = (value, { time = false } = {}) => {
   if (!value) return '—';
@@ -163,7 +169,8 @@ const LOGO = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><lin
 const NAV = [
   { href: '/catalogue', label: 'Catalogue' },
   { href: '/catalogue?category=ordinateurs-portables', label: 'Portables' },
-  { href: '/catalogue?category=pc-gaming', label: 'PC gaming' },
+  { href: '/catalogue?category=pc-de-bureau', label: 'Bureau' },
+  { href: '/catalogue?category=stations-de-travail', label: 'Pro' },
   { href: '/configurateur', label: 'Configurateur' },
   { href: '/suivi', label: 'Suivi de commande' }
 ];
@@ -180,9 +187,9 @@ export function renderHeader(user, cartCount) {
   };
   const html = `
   <div class="container header-inner">
-    <a class="logo" href="/" aria-label="NovaTech, accueil">
+    <a class="logo" href="/" aria-label="NextecStore, accueil">
       ${LOGO}
-      <span>Nova<b>Tech</b></span>
+      <span>Nextec<b>Store</b></span>
     </a>
     <nav class="main-nav" aria-label="Navigation principale">
       ${NAV.map((n) => `<a href="${n.href}" class="${active(n.href).trim()}">${n.label}</a>`).join('')}
@@ -250,8 +257,8 @@ const FOOTER = `
   <div class="container">
     <div class="footer-grid">
       <div>
-        <a class="logo" href="/">${LOGO}<span>Nova<b>Tech</b></span></a>
-        <p class="muted" style="margin-top:.8rem;max-width:32ch;font-size:.9rem">L’expert de l’informatique haut de gamme. Des configurations montées à la main, testées et livrées prêtes à l’emploi.</p>
+        <a class="logo" href="/">${LOGO}<span>Nextec<b>Store</b></span></a>
+        <p class="muted" style="margin-top:.8rem;max-width:32ch;font-size:.9rem">Spécialiste des ordinateurs Dell, HP et Lenovo : portables, PC de bureau et stations de travail, configurés et garantis par nos techniciens.</p>
         <div class="social" style="margin-top:1rem">
           <a href="/contact" aria-label="Newsletter">${icon('mail')}</a>
           <a href="/contact" aria-label="Discord">${icon('headset')}</a>
@@ -264,9 +271,9 @@ const FOOTER = `
         <ul>
           <li><a href="/catalogue">Tous les produits</a></li>
           <li><a href="/catalogue?category=ordinateurs-portables">Ordinateurs portables</a></li>
-          <li><a href="/catalogue?category=pc-gaming">PC gaming</a></li>
-          <li><a href="/catalogue?category=ecrans">Écrans</a></li>
-          <li><a href="/catalogue?category=composants">Composants</a></li>
+          <li><a href="/catalogue?category=portables-pro">Portables professionnels</a></li>
+          <li><a href="/catalogue?category=pc-de-bureau">PC de bureau &amp; tout-en-un</a></li>
+          <li><a href="/catalogue?category=stations-de-travail">Stations de travail</a></li>
           <li><a href="/configurateur">Configurateur sur mesure</a></li>
         </ul>
       </div>
@@ -288,13 +295,13 @@ const FOOTER = `
           <button class="btn btn-primary" type="submit">${icon('arrowRight')}</button>
         </form>
         <div class="stack footer-coords" style="gap:.4rem;margin-top:1rem;font-size:.82rem;color:var(--text-dim)">
-          <span>${icon('mapPin')} 24 rue de la Tech, 75011 Paris</span>
-          <span>${icon('phone')} 01 84 80 12 00 — 9h-19h</span>
+          <span>${icon('mapPin')} Plateau, rue du Commerce — Abidjan, Côte d’Ivoire</span>
+          <span>${icon('phone')} +225 07 08 09 10 11 — 9h-19h</span>
         </div>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© ${new Date().getFullYear()} NovaTech Store — Démonstration pédagogique. Aucun paiement réel.</span>
+      <span>© ${new Date().getFullYear()} NextecStore — Démonstration pédagogique. Aucun paiement réel.</span>
       <span>Paiement sécurisé · Livraison suivie · Garantie 2 à 3 ans</span>
     </div>
   </div>`;
@@ -461,9 +468,9 @@ export function clearFieldErrors(form) {
 }
 
 export function priceTier(total) {
-  if (total >= 200000) return 'Extrême';
-  if (total >= 150000) return 'Haut de gamme';
-  if (total >= 100000) return 'Performant';
+  if (total >= 2000000) return 'Extrême';
+  if (total >= 1000000) return 'Haut de gamme';
+  if (total >= 550000) return 'Performant';
   return 'Équilibré';
 }
 

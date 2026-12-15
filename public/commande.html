@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Commande — NovaTech</title>
+  <title>Commande — NextecStore</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/shop.css">
@@ -39,9 +39,9 @@
 
     function shippingOptions() {
       return [
-        { id: 'standard', label: 'Livraison standard', eta: '3 à 5 jours ouvrés', price: cart.subtotal >= 50000 ? 0 : 490 },
-        { id: 'express', label: 'Livraison express', eta: '24 à 48 h ouvrées', price: cart.subtotal >= 150000 ? 0 : 990 },
-        { id: 'pickup', label: 'Retrait en magasin', eta: 'Paris 11e — disponible sous 2 h', price: 0 }
+        { id: 'standard', label: 'Livraison standard', eta: '3 à 5 jours ouvrés', price: 0 },
+        { id: 'express', label: 'Livraison express', eta: '24 à 48 h ouvrées', price: cart.subtotal >= 2500000 ? 0 : 350000 },
+        { id: 'pickup', label: 'Retrait en magasin', eta: 'Abidjan, Plateau — disponible sous 2 h', price: 0 }
       ];
     }
 
@@ -64,11 +64,11 @@
             <div class="field"><label for="firstName">Prénom *</label><input class="input" id="firstName" name="firstName" required autocomplete="given-name" value="${esc(state.user?.firstName || '')}"><span class="field-error" data-error="firstName"></span></div>
             <div class="field"><label for="lastName">Nom *</label><input class="input" id="lastName" name="lastName" required autocomplete="family-name" value="${esc(state.user?.lastName || '')}"><span class="field-error" data-error="lastName"></span></div>
             <div class="field"><label for="email">E-mail *</label><input class="input" id="email" name="email" type="email" required autocomplete="email" value="${esc(state.user?.email || '')}"><span class="field-error" data-error="email"></span></div>
-            <div class="field"><label for="phone">Téléphone</label><input class="input" id="phone" name="phone" autocomplete="tel" value="${esc(state.user?.phone || '')}" placeholder="06 12 34 56 78"><span class="field-error" data-error="phone"></span></div>
-            <div class="field span-2"><label for="address">Adresse *</label><input class="input" id="address" name="address" required autocomplete="address-line1" placeholder="12 rue des Lilas"><span class="field-error" data-error="address"></span></div>
+            <div class="field"><label for="phone">Téléphone</label><input class="input" id="phone" name="phone" autocomplete="tel" value="${esc(state.user?.phone || '')}" placeholder="+225 07 12 34 56 78"><span class="field-error" data-error="phone"></span></div>
+            <div class="field span-2"><label for="address">Adresse *</label><input class="input" id="address" name="address" required autocomplete="address-line1" placeholder="Riviera 3, rue des Jardins"><span class="field-error" data-error="address"></span></div>
             <div class="field span-2"><label for="address2">Complément d’adresse</label><input class="input" id="address2" name="address2" autocomplete="address-line2" placeholder="Appartement, étage…"></div>
-            <div class="field"><label for="postalCode">Code postal *</label><input class="input" id="postalCode" name="postalCode" required autocomplete="postal-code" maxlength="5" placeholder="75011"><span class="field-error" data-error="postalCode"></span></div>
-            <div class="field"><label for="city">Ville *</label><input class="input" id="city" name="city" required autocomplete="address-level2" placeholder="Paris"><span class="field-error" data-error="city"></span></div>
+            <div class="field"><label for="postalCode">Code postal *</label><input class="input" id="postalCode" name="postalCode" required autocomplete="postal-code" maxlength="5" placeholder="00225"><span class="field-error" data-error="postalCode"></span></div>
+            <div class="field"><label for="city">Ville *</label><input class="input" id="city" name="city" required autocomplete="address-level2" placeholder="Abidjan"><span class="field-error" data-error="city"></span></div>
           </div>
 
           <h3 style="margin-top:1.2rem">${icon('truck')} Livraison</h3>
@@ -88,10 +88,10 @@
               <div><strong>Carte bancaire</strong><span>Visa, Mastercard, American Express</span></div>
               <span class="price payment-logos">${icon('creditCard')} ${icon('lock')}</span>
             </label>
-            <label class="method ${paymentMethod === 'paypal' ? 'selected' : ''}">
-              <input type="radio" name="paymentMethod" value="paypal" ${paymentMethod === 'paypal' ? 'checked' : ''}>
-              <div><strong>PayPal</strong><span>Paiement en 4× sans frais</span></div>
-              <span class="price">${icon('shield')}</span>
+            <label class="method ${paymentMethod === 'mobile' ? 'selected' : ''}">
+              <input type="radio" name="paymentMethod" value="mobile" ${paymentMethod === 'mobile' ? 'checked' : ''}>
+              <div><strong>Mobile money</strong><span>Orange Money, MTN MoMo, Wave</span></div>
+              <span class="price payment-logos">${icon('phone')} ${icon('shield')}</span>
             </label>
             <label class="method ${paymentMethod === 'transfer' ? 'selected' : ''}">
               <input type="radio" name="paymentMethod" value="transfer" ${paymentMethod === 'transfer' ? 'checked' : ''}>

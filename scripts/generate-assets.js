@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
 const MEDIA = path.join(PUBLIC, 'media');
 
-const { db } = openDatabase(path.join(ROOT, 'data', 'novatech.db'));
+const { db } = openDatabase(process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(ROOT, 'data', 'nextecstore.db'));
 
 const ACCENTS = ['#4f8cff', '#7c6cff', '#38bdf8', '#a78bfa', '#22d3ee', '#f472b6'];
 const ACCENTS_SOFT = ['#93c5fd', '#c4b5fd', '#7dd3fc', '#ddd6fe', '#a5f3fc', '#fbcfe8'];
@@ -114,7 +114,7 @@ function laptop(seed, accent) {
       <circle cx="${x + 110}" cy="330" r="90" fill="#22d3ee" opacity=".18" filter="url(#blur${seed})"/>
       <path d="M${x + 30} 330 Q ${x + 170} 180 ${x + w - 40} 350" stroke="#ffffff" stroke-opacity=".25" fill="none" stroke-width="2"/>
       <path d="M${x + 30} 300 Q ${x + 190} 160 ${x + w - 40} 315" stroke="#ffffff" stroke-opacity=".12" fill="none" stroke-width="1.5"/>
-      <text x="${x + 46}" y="${x + 190}" fill="#ffffff" fill-opacity=".82" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="6" font-weight="600">NOVATECH</text>
+      <text x="${x + 46}" y="${x + 190}" fill="#ffffff" fill-opacity=".82" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="4" font-weight="600">NEXTECSTORE</text>
       <text x="${x + 46}" y="${x + 225}" fill="#ffffff" fill-opacity=".5" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="2">PERFORMANCE SERIES</text>
     </g>
     <rect x="${x + 14}" y="118" width="${w - 28}" height="250" rx="8" fill="url(#gloss${seed})" opacity=".5"/>
@@ -130,7 +130,7 @@ function laptop(seed, accent) {
   </g>`;
 }
 
-function tower(seed, accent, { label = 'NOVATECH', rgb = true } = {}) {
+function tower(seed, accent, { label = 'NEXTECSTORE', rgb = true } = {}) {
   return `
   <g>
     <path d="M286 96 L514 96 L514 460 L286 460 Z" fill="url(#metal${seed})" stroke="#40536f" stroke-width="1.6"/>
@@ -169,7 +169,7 @@ function monitor(seed, accent, { w = 480 } = {}) {
     <circle cx="${x + w - 110}" cy="150" r="120" fill="${accent}" opacity=".22" filter="url(#blur${seed})"/>
     <path d="M${x + 20} 300 Q ${x + 150} 120 ${x + w - 20} 260" stroke="#ffffff" stroke-opacity=".3" fill="none" stroke-width="2.4"/>
     <path d="M${x + 20} 330 Q ${x + 180} 190 ${x + w - 20} 300" stroke="#ffffff" stroke-opacity=".12" fill="none" stroke-width="1.6"/>
-    <text x="${x + 40}" y="${x + 60}" fill="#fff" fill-opacity=".55" font-family="Segoe UI, sans-serif" font-size="12" letter-spacing="4">NOVATECH DISPLAY</text>
+    <text x="${x + 40}" y="${x + 60}" fill="#fff" fill-opacity=".55" font-family="Segoe UI, sans-serif" font-size="12" letter-spacing="4">NEXTECSTORE DISPLAY</text>
     <rect x="${x + 12}" y="102" width="${w - 24}" height="254" rx="4" fill="url(#gloss${seed})" opacity=".4"/>
     <path d="M${x + w / 2 - 26} 380 L${x + w / 2 + 26} 380 L${x + w / 2 + 34} 466 L${x + w / 2 - 34} 466 Z" fill="url(#metal${seed})" stroke="#374963" stroke-width="1.2"/>
     <path d="M${x + w / 2 - 90} 470 Q ${x + w / 2} 456 ${x + w / 2 + 90} 470 L${x + w / 2 + 74} 484 L${x + w / 2 - 74} 484 Z" fill="#1a2638" stroke="#364863"/>
@@ -207,7 +207,7 @@ function cpu(seed, accent) {
     <rect x="-96" y="-96" width="192" height="192" rx="12" fill="url(#metal${seed})"/>
     <rect x="-78" y="-78" width="156" height="156" rx="8" fill="${accent}" opacity=".18"/>
     <rect x="-78" y="-78" width="156" height="156" rx="8" fill="none" stroke="${accent}" stroke-opacity=".45"/>
-    <text x="0" y="-6" text-anchor="middle" fill="#e2eaff" font-family="Segoe UI, sans-serif" font-size="26" font-weight="700" letter-spacing="2">NOVA</text>
+    <text x="0" y="-6" text-anchor="middle" fill="#e2eaff" font-family="Segoe UI, sans-serif" font-size="26" font-weight="700" letter-spacing="1">NEXTEC</text>
     <text x="0" y="20" text-anchor="middle" fill="#a9c1e6" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="4">PROCESSOR</text>
     <circle cx="0" cy="52" r="14" fill="none" stroke="${accent}" stroke-opacity=".55" stroke-width="1.5"/>
     <path d="M-6 52 l4 4 l8 -9" stroke="${accent}" fill="none" stroke-width="2"/>
@@ -225,7 +225,7 @@ function ram(seed, accent) {
       <path d="M0 14 L330 14" stroke="${accent}" stroke-opacity=".6" stroke-width="2"/>
       <rect x="24" y="26" width="282" height="20" rx="4" fill="#ffffff" opacity=".06"/>
       ${Array.from({ length: 22 }).map((_, i) => `<rect x="${28 + i * 12}" y="52" width="7" height="18" rx="2" fill="${accent}" opacity="${0.2 + (i % 4) * 0.12}"/>`).join('')}
-      <text x="24" y="88" fill="#dbeafe" fill-opacity=".45" font-family="Segoe UI, sans-serif" font-size="10" letter-spacing="3">NOVATECH DDR5</text>
+      <text x="24" y="88" fill="#dbeafe" fill-opacity=".45" font-family="Segoe UI, sans-serif" font-size="10" letter-spacing="3">NEXTECSTORE DDR5</text>
       <path d="M0 96 h330 l-8 10 H8 Z" fill="#0a1320"/>
     </g>`;
   return `<g>${stick(210, 200)}${stick(240, 330)}</g>`;
@@ -254,7 +254,7 @@ function psu(seed, accent) {
     <circle cx="400" cy="316" r="84" fill="none" stroke="#4c607d" stroke-width="1.4" stroke-dasharray="2 6"/>
     ${Array.from({ length: 8 }).map((_, i) => `<path d="M400 316 Q ${400 + Math.cos((i / 8) * Math.PI * 2) * 60} ${316 + Math.sin((i / 8) * Math.PI * 2) * 60} ${400 + Math.cos((i / 8) * Math.PI * 2 + 0.5) * 80} ${316 + Math.sin((i / 8) * Math.PI * 2 + 0.5) * 80}" stroke="#c4d4e8" stroke-opacity=".28" fill="none" stroke-width="6"/>`).join('')}
     <circle cx="400" cy="316" r="20" fill="${accent}" opacity=".4"/>
-    <text x="400" y="206" text-anchor="middle" fill="#dbeafe" fill-opacity=".6" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="5" font-weight="600">NOVATECH</text>
+    <text x="400" y="206" text-anchor="middle" fill="#dbeafe" fill-opacity=".6" font-family="Segoe UI, sans-serif" font-size="13" letter-spacing="3" font-weight="600">NEXTECSTORE</text>
     <text x="400" y="228" text-anchor="middle" fill="${accent}" fill-opacity=".7" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="3">80+ GOLD</text>
     <rect x="270" y="420" width="260" height="12" rx="6" fill="#ffffff" opacity=".06"/>
   </g>`;
@@ -269,7 +269,7 @@ function mouse(seed, accent) {
     <rect x="-10" y="-64" width="20" height="54" rx="10" fill="#0a1320" stroke="${accent}" stroke-opacity=".45"/>
     <rect x="-6" y="-58" width="12" height="18" rx="6" fill="${accent}" opacity=".7"/>
     <path d="M0 44 Q 40 48 58 88" stroke="${accent}" stroke-opacity=".25" fill="none" stroke-width="2"/>
-    <text x="0" y="118" text-anchor="middle" fill="#dbeafe" fill-opacity=".35" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="6">NOVA</text>
+    <text x="0" y="118" text-anchor="middle" fill="#dbeafe" fill-opacity=".35" font-family="Segoe UI, sans-serif" font-size="11" letter-spacing="3">NEXTEC</text>
   </g>`;
 }
 
@@ -318,7 +318,7 @@ function portableSsd(seed, accent) {
     <rect x="-160" y="-110" width="320" height="220" rx="26" fill="url(#metal${seed})" stroke="#40536f" stroke-width="2"/>
     <rect x="-138" y="-88" width="276" height="176" rx="16" fill="#0e1a2b"/>
     <path d="M-138 -40 L138 -40 M-138 40 L138 40" stroke="#ffffff" stroke-opacity=".05" stroke-width="2"/>
-    <text x="0" y="-2" text-anchor="middle" fill="#dbeafe" fill-opacity=".7" font-family="Segoe UI, sans-serif" font-size="18" letter-spacing="7" font-weight="600">NOVA</text>
+    <text x="0" y="-2" text-anchor="middle" fill="#dbeafe" fill-opacity=".7" font-family="Segoe UI, sans-serif" font-size="18" letter-spacing="3" font-weight="600">NEXTEC</text>
     <text x="0" y="24" text-anchor="middle" fill="${accent}" fill-opacity=".7" font-family="Segoe UI, sans-serif" font-size="10" letter-spacing="4">PORTABLE SSD</text>
     <rect x="-16" y="86" width="32" height="10" rx="5" fill="#0a1320" stroke="${accent}" stroke-opacity=".4"/>
     <circle cx="120" cy="-64" r="4" fill="${accent}"/>
@@ -334,8 +334,8 @@ const RENDERERS = {
   'pc-de-bureau': (s, a) => tower(s, a),
   'pc-gaming': (s, a) => tower(s, a, { label: 'GAMING' }),
   'ecrans': (s, a) => monitor(s, a),
-  'composants': null,
-  'accessoires': null
+  'stations-de-travail': (s, a) => tower(s, a, { label: 'WORKSTATION' }),
+  'portables-pro': laptop
 };
 
 function componentRenderer(slug, seed, accent) {
@@ -374,11 +374,10 @@ products.forEach((product, index) => {
     const accent = ACCENTS[(index + i) % ACCENTS.length];
     let kind;
     let art;
-    if (product.category === 'composants') [kind, art] = componentRenderer(product.slug, seed, accent);
-    else if (product.category === 'accessoires') [kind, art] = accessoryRenderer(product.slug, seed, accent);
-    else if (product.category === 'ecrans') { kind = 'monitor'; art = monitor(seed, accent); }
+    if (product.category === 'portables-pro') { kind = 'laptop'; art = laptop(seed, accent); }
     else if (product.category === 'ordinateurs-portables') { kind = 'laptop'; art = laptop(seed, accent); }
-    else { kind = 'tower'; art = tower(seed, accent, { label: i % 2 ? 'GAMING' : 'NOVATECH', rgb: true }); }
+    else if (product.category === 'stations-de-travail') { kind = 'tower'; art = tower(seed, accent, { label: 'WORKSTATION', rgb: false }); }
+    else { kind = 'tower'; art = tower(seed, accent, { label: 'NEXTECSTORE', rgb: true }); }
     globalThis.__seed = seed;
     art = wrap(kind, art);
 
@@ -400,10 +399,8 @@ products.forEach((product, index) => {
 const categoryMeta = {
   'ordinateurs-portables': { title: 'PORTABLES', kind: 'laptop', art: (s, a) => laptop(s, a) },
   'pc-de-bureau': { title: 'BUREAU', kind: 'tower', art: (s, a) => tower(s, a, { rgb: false }) },
-  'pc-gaming': { title: 'GAMING', kind: 'tower', art: (s, a) => tower(s, a, { label: 'GAMING' }) },
-  'ecrans': { title: 'ECRANS', kind: 'monitor', art: (s, a) => monitor(s, a, { w: 500 }) },
-  'composants': { title: 'COMPOSANTS', kind: 'gpu', art: (s, a) => gpu(s, a) },
-  'accessoires': { title: 'ACCESSOIRES', kind: 'keyboard', art: (s, a) => keyboard(s, a) }
+  'stations-de-travail': { title: 'WORKSTATION', kind: 'tower', art: (s, a) => tower(s, a, { label: 'WORKSTATION', rgb: false }) },
+  'portables-pro': { title: 'PRO', kind: 'laptop', art: (s, a) => laptop(s, a) }
 };
 Object.entries(categoryMeta).forEach(([slug, meta], i) => {
   const seed = hash(slug) % 1000;
@@ -419,7 +416,7 @@ write(path.join(MEDIA, 'config', 'custom-pc.svg'), frame(hash('custom') % 1000, 
 total++;
 
 /* Hero */
-const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" role="img" aria-label="Ordinateur portable NovaTech vu de trois quarts">
+const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" role="img" aria-label="Ordinateur portable NextecStore vu de trois quarts">
   <defs>
     <linearGradient id="hbg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#4f8cff" stop-opacity=".22"/>
@@ -462,7 +459,7 @@ const hero = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 760" role
       <path d="M210 360 Q 400 170 690 340" stroke-width="1.4" stroke-opacity=".12"/>
       <path d="M210 430 Q 380 260 690 410" stroke-width="1.4" stroke-opacity=".1"/>
     </g>
-    <text x="222" y="228" fill="#fff" fill-opacity=".85" font-family="Segoe UI, sans-serif" font-size="15" letter-spacing="8" font-weight="600">NOVATECH</text>
+    <text x="222" y="228" fill="#fff" fill-opacity=".85" font-family="Segoe UI, sans-serif" font-size="15" letter-spacing="4" font-weight="600">NEXTECSTORE</text>
     <text x="222" y="262" fill="#fff" fill-opacity=".45" font-family="Segoe UI, sans-serif" font-size="12" letter-spacing="3">X SERIES Â· 2025</text>
     <rect x="222" y="290" width="90" height="8" rx="4" fill="#fff" opacity=".18"/>
     <rect x="222" y="290" width="56" height="8" rx="4" fill="#4f8cff"/>
@@ -497,7 +494,7 @@ write(path.join(PUBLIC, 'assets', 'favicon.svg'), `<svg xmlns="http://www.w3.org
   <circle cx="46" cy="18" r="4" fill="#22d3ee"/>
 </svg>`);
 
-write(path.join(PUBLIC, 'assets', 'placeholder.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#0b1424"/><text x="400" y="310" text-anchor="middle" fill="#4f8cff" font-family="sans-serif" font-size="24">NovaTech</text></svg>`);
+write(path.join(PUBLIC, 'assets', 'placeholder.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#0b1424"/><text x="400" y="310" text-anchor="middle" fill="#4f8cff" font-family="sans-serif" font-size="24">NextecStore</text></svg>`);
 
 console.log(`Assets gÃ©nÃ©rÃ©s : ${total} visuels + hero + favicon.`);
 db.close();

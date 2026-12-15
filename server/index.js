@@ -18,7 +18,7 @@ const DATA_DIR = path.join(ROOT, 'data');
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 // DB_FILE / SECRET_FILE permettent d’isoler la base (tests, multi-instance).
-const DB_FILE = process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(DATA_DIR, 'novatech.db');
+const DB_FILE = process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(DATA_DIR, 'nextecstore.db');
 const SECRET_FILE = process.env.SECRET_FILE ? path.resolve(process.env.SECRET_FILE) : path.join(DATA_DIR, '.session-secret');
 
 fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
@@ -27,6 +27,9 @@ if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, randomToken(32));
 const SESSION_SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim();
 
 const { db, seeded } = openDatabase(DB_FILE);
+
+// Frais d’assemblage et de tests 24 h d’une configuration sur mesure (FCFA × 100).
+const BUILD_FEE = 25000;
 
 /* -------------------------------------------------------------------------- */
 /*                                  Utilities                                 */
@@ -443,11 +446,11 @@ function evaluateConfig(partIds) {
     if (pcCase.atx === false && mb.atx === true) {
       errors.push('La carte mère ATX ne rentre pas dans un boîtier Micro-ATX.');
     }
-    const load = (cpu.tdp || 0) + (gpu.tdp || 0) + 60 + (ram.gb > 32 ? 15 : 5);
+    const load = (cpu.tdp || 0) + (gpu.tdp || 0) + 40 + (ram.gb > 32 ? 15 : 5);
     if (psu.watts < load * 1.25) {
       errors.push(`Alimentation insuffisante : ${psu.watts} W pour une charge estimée de ${Math.round(load * 1.25)} W recommandés.`);
     } else if (psu.watts < load * 1.5) {
-      warnings.push(`L’alimentation de ${psu.watts} W couvre juste vos besoins. Une 850 W offrirait plus de marge.`);
+      warnings.push(`L’alimentation de ${psu.watts} W couvre juste vos besoins. Une 750 W offrirait plus de marge.`);
     }
     if (cooling.tdp < cpu.tdp) {
       warnings.push(`Le refroidissement est donné pour ${cooling.tdp} W et le processeur pour ${cpu.tdp} W. Privilégiez un modèle supérieur.`);
@@ -458,14 +461,13 @@ function evaluateConfig(partIds) {
   }
 
   const total = Object.values(selected).reduce((sum, p) => sum + p.price, 0);
-  const buildFee = 4900;
   return {
     selected,
     errors,
     warnings,
     total,
-    buildFee,
-    grandTotal: total + buildFee,
+    buildFee: BUILD_FEE,
+    grandTotal: total + BUILD_FEE,
     build: scoreConfig(selected)
   };
 }
@@ -532,7 +534,7 @@ function placeOrder(user, body) {
   if (!/^\d{5}$/.test(String(body.postalCode || '').trim())) fields.postalCode = 'Code postal à 5 chiffres requis.';
   if (!String(body.city || '').trim()) fields.city = 'Ville requise.';
   const shippingMethod = SHIPPING[body.shippingMethod] ? body.shippingMethod : 'standard';
-  const payment = ['card', 'paypal', 'transfer'].includes(body.paymentMethod) ? body.paymentMethod : 'card';
+  const payment = ['card', 'mobile', 'paypal', 'transfer'].includes(body.paymentMethod) ? body.paymentMethod : 'card';
   if (Object.keys(fields).length) return { status: 422, error: 'Veuillez vérifier les champs du formulaire.', fields };
 
   for (const item of cartData.items) {
@@ -564,7 +566,7 @@ function placeOrder(user, body) {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?)
     `).run(number, user ? user.id : null, email, String(body.firstName).trim(), String(body.lastName).trim(),
       String(body.phone || '').trim(), String(body.address).trim(), String(body.address2 || '').trim(),
-      String(body.postalCode).trim(), String(body.city).trim(), String(body.country || 'France').trim(),
+      String(body.postalCode).trim(), String(body.city).trim(), String(body.country || 'Côte d’Ivoire').trim(),
       shippingMethod, shipping, cartData.subtotal, discount, total, coupon ? coupon.code : null,
       payment, String(body.note || '').slice(0, 500), nowIso(), nowIso());
 
@@ -757,7 +759,7 @@ async function handleApi(req, res, url) {
 
   if (pathname === '/api/parts' && method === 'GET') {
     const parts = getParts();
-    return json(res, 200, { roles: PART_ROLES, parts, buildFee: 4900, byRole: Object.fromEntries(PART_ROLES.map((r) => [r.role, parts.filter((p) => p.role === r.role)])) });
+    return json(res, 200, { roles: PART_ROLES, parts, buildFee: BUILD_FEE, byRole: Object.fromEntries(PART_ROLES.map((r) => [r.role, parts.filter((p) => p.role === r.role)])) });
   }
 
   if (pathname === '/api/configurator/evaluate' && method === 'POST') {
@@ -798,7 +800,7 @@ async function handleApi(req, res, url) {
       tier: evaluation.build.tier,
       summary: `${selected.cpu.name} · ${selected.gpu.slug === 'igpu' ? 'Graphique intégré' : selected.gpu.name} · ${selected.ram.name} · ${selected.storage.name}`
     };
-    const product = db.prepare("SELECT * FROM products WHERE slug = 'novatech-titan-4070-super'").get();
+    const product = db.prepare("SELECT * FROM products WHERE slug = 'hp-spectre-x360-14'").get();
     const quantity = Math.max(1, Math.min(5, toInt(body.quantity, 1)));
     const existing = db.prepare('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND config_hash = ?').get(cart.id, product.id, configHash);
     if (existing) {
@@ -806,7 +808,7 @@ async function handleApi(req, res, url) {
     } else {
       db.prepare(`INSERT INTO cart_items (cart_id, product_id, name, sku, image, unit_price_cents, quantity, config, config_hash)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(cart.id, product.id, `NovaTech Sur Mesure — ${evaluation.build.tier}`, `NVT-CUSTOM-${configHash.slice(0, 6).toUpperCase()}`,
+        .run(cart.id, product.id, `NextecStore Sur Mesure — ${evaluation.build.tier}`, `NXS-CUSTOM-${configHash.slice(0, 6).toUpperCase()}`,
           '/media/config/custom-pc.svg', evaluation.grandTotal, quantity, JSON.stringify(config), configHash);
     }
     return json(res, 201, cartPayload(cart));
@@ -847,7 +849,7 @@ async function handleApi(req, res, url) {
     if (coupon.usage_limit != null && coupon.used_count >= coupon.usage_limit) return fail(res, 410, 'Ce code promo a atteint sa limite d’utilisation.');
     const subtotal = cartPayload(cart).subtotal;
     if (subtotal < coupon.min_subtotal_cents) {
-      return fail(res, 422, `Ce code nécessite un panier d’au moins ${(coupon.min_subtotal_cents / 100).toFixed(0)} €.`);
+      return fail(res, 422, `Ce code nécessite un panier d’au moins ${Math.round(coupon.min_subtotal_cents / 100).toLocaleString('fr-FR')} FCFA.`);
     }
     db.prepare('UPDATE carts SET coupon_code = ? WHERE id = ?').run(code, cart.id);
     return json(res, 200, cartPayload(db.prepare('SELECT * FROM carts WHERE id = ?').get(cart.id)));
@@ -999,7 +1001,7 @@ async function handleApi(req, res, url) {
     if (!body.brandId) fields.brandId = 'Marque requise.';
     if (Object.keys(fields).length) return fail(res, 422, 'Veuillez vérifier le formulaire.', fields);
     if (db.prepare('SELECT 1 FROM products WHERE slug = ?').get(slug)) return fail(res, 409, 'Cet identifiant produit existe déjà.', { slug: 'Identifiant déjà utilisé.' });
-    const sku = String(body.sku || '').trim() || `NVT-${slug.slice(0, 12).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+    const sku = String(body.sku || '').trim() || `NXS-${slug.slice(0, 12).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
     const image = String(body.image || '').trim() || `/media/products/${slug}-1.svg`;
     const stock = Math.max(0, toInt(body.stock, 0));
     const info = db.prepare(`
@@ -1166,9 +1168,9 @@ const server = http.createServer(async (req, res) => {
 function createProductSvg(fileBase) {
   const slug = fileBase.replace(/-\d+$/, '');
   const row = db.prepare('SELECT p.name, c.name AS cat FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug = ?').get(slug);
-  const name = row ? row.name : 'NovaTech';
+  const name = row ? row.name : 'NextecStore';
   const cat = row ? row.cat : 'Ordinateur';
-  const initial = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'NV';
+  const initial = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'NX';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600">
     <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0d1424"/><stop offset="1" stop-color="#1c2b4a"/></linearGradient></defs>
     <rect width="800" height="600" fill="url(#g)"/>
@@ -1198,10 +1200,12 @@ if (process.env.NODE_ENV !== 'test') {
   server.listen(PORT, HOST, () => {
     const total = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
     console.log('');
-    console.log('  ███  NovaTech Store');
+    console.log('  ███  NextecStore');
+    const prices = db.prepare('SELECT MIN(price_cents) AS min, MAX(price_cents) AS max FROM products WHERE is_active = 1').get();
     console.log(`  Boutique   http://${HOST}:${PORT}`);
-    console.log(`  Admin      http://${HOST}:${PORT}/admin  (admin@novatech.fr / Admin1234!)`);
+    console.log(`  Admin      http://${HOST}:${PORT}/admin  (admin@nextecstore.com / Admin1234!)`);
     console.log(`  SQLite     ${path.relative(ROOT, DB_FILE) || DB_FILE} — ${total} produits${seeded ? ' (base initialisée)' : ''}`);
+    console.log(`  Prix       ${(prices.min / 100).toLocaleString('fr-FR')} à ${(prices.max / 100).toLocaleString('fr-FR')} FCFA`);
     console.log('');
   });
 }

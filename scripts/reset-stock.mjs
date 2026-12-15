@@ -4,16 +4,18 @@
  */
 const base = process.argv[2] || process.env.BASE_URL || 'http://127.0.0.1:3000';
 const STOCK = {
-  'macbook-air-13-m3': 8,
-  'novatech-titan-4070-super': 12,
-  'rog-zephyrus-g14': 4,
-  'samsung-odyssey-g7-27': 0
+  'hp-spectre-x360-14': 6,
+  'dell-xps-13-9340': 8,
+  'lenovo-thinkpad-x1-carbon-g12': 7,
+  'dell-precision-3591': 4,
+  'lenovo-legion-slim-5': 9,
+  'hp-prodesk-400-g9': 16
 };
 
 const login = await fetch(`${base}/api/auth/login`, {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
-  body: JSON.stringify({ email: 'admin@novatech.fr', password: 'Admin1234!' })
+  body: JSON.stringify({ email: 'admin@nextecstore.com', password: 'Admin1234!' })
 });
 if (!login.ok) {
   console.error('Connexion administrateur impossible :', login.status);

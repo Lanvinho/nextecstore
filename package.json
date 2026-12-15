@@ -1,9 +1,9 @@
 {
-  "name": "novatech-store",
+  "name": "nextecstore",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "NovaTech — boutique en ligne d'ordinateurs et de matériel high-tech, avec base de données SQLite.",
+  "description": "NextecStore — boutique en ligne d'ordinateurs Dell, HP et Lenovo, prix en FCFA, avec base de données SQLite.",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",

@@ -18,7 +18,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const PAGES = process.env.PAGES ? JSON.parse(process.env.PAGES) : [
   ['accueil', '/'],
   ['catalogue', '/catalogue'],
-  ['produit', '/produit/novatech-titan-4070-super'],
+  ['produit', '/produit/hp-spectre-x360-14'],
   ['configurateur', '/configurateur'],
   ['panier', '/panier'],
   ['commande', '/commande'],
@@ -60,6 +60,25 @@ await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFac
 for (const [name, url] of PAGES) {
   await send('Page.navigate', { url: BASE + url });
   await sleep(3000);
+  // Défilement complet : déclenche les animations d’apparition avant la capture.
+  await send('Runtime.evaluate', {
+    expression: `new Promise((resolve) => {
+      let y = 0;
+      const step = () => {
+        y += Math.round(window.innerHeight * 0.7);
+        window.scrollTo(0, y);
+        if (y < document.body.scrollHeight) setTimeout(step, 150);
+        else { window.scrollTo(0, 0); setTimeout(() => {
+          // Deux sections de photos/stories vides restent voilées : on les finalise.
+          document.querySelectorAll('.reveal').forEach((el) => el.classList.add('visible'));
+          resolve();
+        }, 900); }
+      };
+      step();
+    })`,
+    awaitPromise: true
+  });
+  await sleep(600);
   const { data } = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
   const file = path.join(OUT, `${prefix}-${name}.png`);
   fs.writeFileSync(file, Buffer.from(data, 'base64'));

@@ -1,7 +1,11 @@
-# NovaTech Store — boutique en ligne d’ordinateurs
+# NextecStore — boutique d’ordinateurs Dell, HP et Lenovo
 
 Site e-commerce complet (vitrine, catalogue, panier, commande, suivi, compte client
 et back-office administrateur) adossé à une **base de données SQLite**.
+
+NextecStore ne vend qu’**une seule famille de produits** : des ordinateurs
+**Dell, HP et Lenovo** (portables, portables professionnels, PC de bureau et
+stations de travail). Tous les prix sont affichés **en francs CFA (FCFA / XOF)**.
 
 Projet **sans aucune dépendance externe** : uniquement la bibliothèque standard de
 Node.js (`node:http`, `node:sqlite`, `node:crypto`). Aucun `npm install` n’est
@@ -21,7 +25,7 @@ Puis ouvrez <http://127.0.0.1:3000>.
 | --- | --- | --- |
 | `PORT` | `3000` | Port d’écoute |
 | `HOST` | `127.0.0.1` | Interface d’écoute |
-| `DB_FILE` | `data/novatech.db` | Emplacement de la base SQLite |
+| `DB_FILE` | `data/nextecstore.db` | Emplacement de la base SQLite |
 | `SECRET_FILE` | `data/.session-secret` | Clé HMAC des cookies de session |
 
 Prérequis : **Node.js ≥ 22.5** (module `node:sqlite` intégré). Testé avec Node 26.
@@ -47,7 +51,7 @@ Supprimez la base puis relancez le serveur : le schéma et les données de
 démonstration sont recréés automatiquement.
 
 ```powershell
-Remove-Item data/novatech.db*
+Remove-Item data/nextecstore.db*
 node server/index.js
 ```
 
@@ -57,14 +61,28 @@ node server/index.js
 
 | Rôle | E-mail | Mot de passe |
 | --- | --- | --- |
-| Administrateur | `admin@novatech.fr` | `Admin1234!` |
-| Client | `demo@novatech.fr` | `Demo1234!` |
+| Administrateur | `admin@nextecstore.com` | `Admin1234!` |
+| Client | `demo@nextecstore.com` | `Demo1234!` |
 
-Commandes de suivi de démonstration : `NVT-2025-1042` (livrée) et
-`NVT-2025-1178` (expédiée), consultables avec `demo@novatech.fr`.
+Commandes de suivi de démonstration : `NXS-2025-1042` (livrée) et
+`NXS-2025-1178` (expédiée), consultables avec `demo@nextecstore.com`.
 
-Codes promo actifs : `BIENVENUE10` (-10 %), `TECH50` (-50 € dès 1 000 €),
-`NOVA15` (-15 % dès 2 000 €).
+Codes promo actifs : `BIENVENUE10` (-10 %), `NEXTEC25` (-25 000 FCFA dès
+500 000 FCFA d’achat), `PRO15` (-15 % dès 2 000 000 FCFA d’achat).
+
+### Politique de prix
+
+| Élément | Montant |
+| --- | --- |
+| Gamme | 365 000 FCFA (OptiPlex Micro) à 25 990 000 FCFA (Precision 3680 tour) |
+| Livraison standard | Offerte, 3 à 5 jours ouvrés |
+| Livraison express | 3 500 FCFA, offerte dès 2 500 000 FCFA d’achat |
+| Retrait | Gratuit — Abidjan, Plateau, sous 2 h |
+| Assemblage sur mesure | 25 000 FCFA (tests 24 h inclus) |
+
+Les montants sont stockés **en centièmes de franc** (entiers : `1 199 000 FCFA`
+→ `119900000`), comme le prévoit le schéma existant ; l’affichage arrondit au franc
+car le XOF n’a pas de sous-unité.
 
 ---
 
@@ -72,8 +90,8 @@ Codes promo actifs : `BIENVENUE10` (-10 %), `TECH50` (-50 € dès 1 000 €),
 
 **Boutique**
 
-- Accueil : héros animé, carrousel piloté par l’API, catégories, sélections
-  « coups de cœur » et nouveautés, bandeau promo, avis clients, marques.
+- Accueil : héros animé, carrousel piloté par l’API, catégories Dell / HP / Lenovo,
+  sélections « coups de cœur » et nouveautés, bandeau promo, avis clients, marques.
 - Catalogue : filtres catégorie / marque / budget / disponibilité / nouveautés,
   recherche instantanée, 6 tris, pagination, état vide, URL partageable.
 - Fiche produit : galerie, onglets (points forts, caractéristiques, avis,
@@ -83,9 +101,10 @@ Codes promo actifs : `BIENVENUE10` (-10 %), `TECH50` (-50 € dès 1 000 €),
 **Achat**
 
 - Panier persistant par cookie (30 jours) : quantités, suppression, code promo,
-  jauge de livraison offerte, suggestions si panier vide.
-- Commande : coordonnées validées, 3 modes de livraison, 3 moyens de paiement,
-  récapitulatif, page de confirmation avec numéro de commande.
+  jauge de livraison express offerte, suggestions si panier vide.
+- Commande : coordonnées validées, 3 modes de livraison, carte bancaire, mobile
+  money (Orange Money, MTN MoMo, Wave) ou virement, récapitulatif, page de
+  confirmation avec numéro de commande.
 - Suivi : frise chronologique du statut, transporteur, historique des évènements,
   accès protégé (numéro + e-mail, ou client connecté).
 
@@ -97,10 +116,12 @@ Codes promo actifs : `BIENVENUE10` (-10 %), `TECH50` (-50 € dès 1 000 €),
 **Configurateur PC sur mesure**
 
 - 9 familles de composants (CPU, carte mère, GPU, RAM, stockage, boîtier,
-  alimentation, refroidissement, OS), presets Gaming / Création / Bureautique.
+  alimentation, refroidissement, OS), presets Travail / Création / Bureautique.
 - Évaluation serveur en direct : socket, DDR, longueur du GPU, format du boîtier,
   puissance de l’alimentation, refroidissement → erreurs et avertissements.
-- Score de performance, palier, prix total avec frais de montage, ajout au panier.
+- Score de performance, palier, prix total en FCFA avec frais de montage, ajout au panier.
+- Les cartes mères, boîtiers et alimentations portent les noms des gammes
+  Dell OptiPlex / Precision, HP ProDesk / Z et Lenovo ThinkCentre.
 
 **Back-office (`/admin`, réservé au rôle admin)**
 
@@ -108,7 +129,7 @@ Codes promo actifs : `BIENVENUE10` (-10 %), `TECH50` (-50 € dès 1 000 €),
   graphique des ventes sur 14 jours, meilleures ventes.
 - Commandes : recherche, filtre par statut, changement de statut + n° de suivi,
   détail complet avec historique.
-- Catalogue : édition du prix/stock/visibilité, création de produit.
+- Catalogue : édition du prix (en FCFA)/stock/visibilité, création de produit.
 - Clients, codes promo.
 
 ---
@@ -122,7 +143,7 @@ server/
   schema.js     schéma SQL complet
   seed.js       données de démonstration (idempotent)
   auth.js       hachage scrypt et jetons
-  commerce.js   livraison, remises, statuts, numérotation
+  commerce.js   livraison, remises, statuts, numérotation (NXS-AAAA-NNNN)
 public/
   *.html        une page par route, JS en modules ES (sans build)
   assets/css/   design system + feuilles par page
@@ -140,12 +161,20 @@ data/           base SQLite et secret de session (générés)
 
 Points notables :
 
-- Prix stockés **en centimes** (entiers), jamais en flottants.
+- Prix stockés sous forme d’entiers (centièmes de FCFA), jamais en flottants.
 - `cart_items` possède un index unique `(cart_id, product_id, config_hash)` pour
   fusionner les lignes identiques tout en distinguant les configurations sur mesure.
 - Chaque commande décrémente le stock dans une transaction `BEGIN IMMEDIATE` et
   alimente `order_events` (source de la frise de suivi).
-- 37 produits actifs, 12 marques, 6 catégories, 37 composants pour le configurateur.
+- 22 produits actifs — **uniquement** des Dell, HP et Lenovo —, 3 marques,
+  4 catégories et 37 composants pour le configurateur.
+
+| Catégorie | Exemples |
+| --- | --- |
+| `ordinateurs-portables` | HP Spectre x360 14, Dell XPS 13, Lenovo IdeaPad Slim 5, Legion Slim 5 |
+| `portables-pro` | Lenovo ThinkPad X1 Carbon, Dell Latitude 7440, HP EliteBook 840 G11 |
+| `pc-de-bureau` | HP ProDesk 400 G9, Dell OptiPlex 7010, Lenovo ThinkCentre M70q |
+| `stations-de-travail` | Dell Precision 3591 / 3680, HP ZBook Firefly 16 G11, ThinkPad P16s |
 
 ---
 
@@ -155,7 +184,7 @@ Points notables :
 | --- | --- | --- |
 | GET | `/api/health` | État du service et nombre de produits |
 | GET | `/api/bootstrap` | Catégories, marques, sélections, utilisateur, panier |
-| GET | `/api/products` | Recherche (`q`, `category`, `brand`, `min`, `max`, `sort`, `page`, `perPage`) |
+| GET | `/api/products` | Recherche (`q`, `category`, `brand`, `min`, `max`, `sort`, `page`, `perPage`) — `min`/`max` en centièmes de FCFA |
 | GET | `/api/products/:slug` | Fiche produit + avis + produits associés |
 | POST | `/api/products/:slug/reviews` | Publier un avis (client connecté) |
 | GET | `/api/parts` · POST `/api/configurator/evaluate` | Configurateur |
@@ -178,12 +207,13 @@ Erreurs uniformes : `{ "error": { "message": "…", "fields": { … } } }` avec 
 
 ## Tests
 
-`tests/api.test.mjs` couvre la santé de l’API, le catalogue (filtres, tri,
-pagination), les avis, le configurateur (compatibilités valides et invalides), le
-panier (stock, promo, configuration sur mesure), la commande (stock décrémenté,
-confidentialité du suivi), l’authentification, les droits admin et toutes les pages.
-La base est créée dans un dossier temporaire : les données du projet ne sont pas
-modifiées.
+`tests/api.test.mjs` (22 tests) couvre la santé de l’API, le catalogue (filtres,
+tri, recherche, pagination, marques limitées à Dell / HP / Lenovo), les avis, le
+configurateur (compatibilités valides et invalides), le panier (stock, promo,
+configuration sur mesure), la commande (seuil de livraison express, stock
+décrémenté, confidentialité du suivi), l’authentification, les droits admin et
+toutes les pages. La base est créée dans un dossier temporaire : les données du
+projet ne sont pas modifiées.
 
 `scripts/e2e.mjs` rejoue tout le parcours dans Microsoft Edge / Chrome en mode
 headless via le protocole DevTools (connexion, ajout au panier, code promo,
@@ -199,3 +229,4 @@ les captures.
 
 Projet de démonstration : aucun paiement réel, aucun e-mail n’est envoyé.
 Les visuels produits sont des SVG générés (`scripts/generate-assets.js`).
+Dell, HP et Lenovo sont des marques déposées de leurs propriétaires respectifs.

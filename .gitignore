@@ -2,9 +2,9 @@
 node_modules/
 
 # Base SQLite de développement et fichiers associés (recréés au démarrage)
-data/novatech.db
-data/novatech.db-shm
-data/novatech.db-wal
+data/*.db
+data/*.db-shm
+data/*.db-wal
 data/.session-secret
 data/*.log
 

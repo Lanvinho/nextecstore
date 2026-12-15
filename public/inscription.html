@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Créer un compte — NovaTech</title>
+  <title>Créer un compte — NextecStore</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/shop.css">
@@ -18,7 +18,7 @@
         <a class="active" href="/inscription">Créer un compte</a>
       </div>
       <span class="eyebrow">Bienvenue</span>
-      <h1 style="margin-top:.4rem">Créez votre espace NovaTech</h1>
+      <h1 style="margin-top:.4rem">Créez votre espace NextecStore</h1>
       <p class="muted">Suivez vos commandes, enregistrez vos adresses et publiez vos avis.</p>
       <form id="registerForm" novalidate>
         <div class="form-grid">
@@ -48,7 +48,7 @@
       btn.innerHTML = '<span class="spinner"></span> Création…';
       try {
         await api.post('/api/auth/register', Object.fromEntries(new FormData(form).entries()));
-        toast('Compte créé, bienvenue chez NovaTech !', 'success');
+        toast('Compte créé, bienvenue chez NextecStore !', 'success');
         location.href = '/compte';
       } catch (err) {
         showFieldErrors(form, err.fields);

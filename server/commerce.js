@@ -1,7 +1,8 @@
+// Montants en francs CFA (XOF) : le prix express est stocké × 100 comme le reste.
 export const SHIPPING = {
   standard: { id: 'standard', label: 'Livraison standard', eta: '3 à 5 jours ouvrés', price: 0, freeFrom: 0 },
-  express: { id: 'express', label: 'Livraison express', eta: '24 à 48 h ouvrées', price: 990 },
-  pickup: { id: 'pickup', label: 'Retrait en magasin', eta: 'Sous 2 h à Paris 11e', price: 0 }
+  express: { id: 'express', label: 'Livraison express', eta: '24 à 48 h ouvrées', price: 350000, freeFrom: 2500000 },
+  pickup: { id: 'pickup', label: 'Retrait en magasin', eta: 'Sous 2 h — Abidjan, Plateau', price: 0 }
 };
 
 export const ORDER_STATUSES = {
@@ -17,7 +18,7 @@ export const ORDER_STATUSES = {
 export const STATUS_FLOW = ['pending', 'paid', 'preparing', 'shipped', 'delivered'];
 
 export function shippingCost(method, subtotal) {
-  if (method === 'express') return subtotal >= 150000 ? 0 : SHIPPING.express.price;
+  if (method === 'express') return subtotal >= SHIPPING.express.freeFrom ? 0 : SHIPPING.express.price;
   return 0;
 }
 
@@ -31,7 +32,7 @@ export function computeDiscount(coupon, subtotal) {
 export function orderNumber() {
   const y = new Date().getFullYear();
   const n = Math.floor(1000 + Math.random() * 9000);
-  return `NVT-${y}-${n}`;
+  return `NXS-${y}-${n}`;
 }
 
 export function nowIso() {

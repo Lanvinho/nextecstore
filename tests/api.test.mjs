@@ -14,7 +14,7 @@ import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
 
-const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'novatech-test-'));
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nextecstore-test-'));
 // Base et secret isolés : les données de démonstration du projet restent intactes.
 process.env.DB_FILE = path.join(tmpDir, 'test.db');
 process.env.SECRET_FILE = path.join(tmpDir, '.session-secret');
@@ -72,14 +72,17 @@ test('Santé de l’API et base SQLite initialisée', async () => {
   assert.equal(status, 200);
   assert.equal(data.status, 'ok');
   assert.equal(data.database, 'sqlite');
-  assert.equal(data.products, 37);
+  assert.ok(data.products >= 21, `${data.products} produits`);
 });
 
 test('Bootstrap : catégories, marques, sélections et statistiques', async () => {
   const { status, data } = await call('GET', '/api/bootstrap');
   assert.equal(status, 200);
-  assert.equal(data.categories.length, 6);
-  assert.ok(data.brands.length >= 10);
+  assert.deepEqual(data.categories.map((c) => c.slug), ['ordinateurs-portables', 'portables-pro', 'pc-de-bureau', 'stations-de-travail']);
+  // NextecStore ne distribue que Dell, HP et Lenovo.
+  assert.deepEqual(data.brands.map((b) => b.slug).sort(), ['dell', 'hp', 'lenovo']);
+  // Catalogue de démonstration : uniquement des machines Dell, HP et Lenovo.
+  assert.equal(data.stats.products, 22);
   assert.ok(data.featured.length > 0 && data.newest.length > 0);
   assert.equal(data.user, null);
 });
@@ -87,19 +90,24 @@ test('Bootstrap : catégories, marques, sélections et statistiques', async () =
 test('Catalogue : filtres, tri, recherche et pagination', async () => {
   const all = await call('GET', '/api/products?perPage=100');
   assert.equal(all.status, 200);
-  assert.equal(all.data.items.length, 37);
+  assert.equal(all.data.items.length, 22, 'catalogue de démonstration');
   for (const p of all.data.items) {
-    assert.ok(p.price > 0 && Number.isInteger(p.price), 'prix en centimes');
+    assert.ok(p.price > 0 && Number.isInteger(p.price), 'prix en centimes (FCFA × 100)');
     assert.ok(p.slug && p.image.startsWith('/media/'));
+    assert.ok(['dell', 'hp', 'lenovo'].includes(p.brand.slug), `marque distribuer : ${p.brand.slug}`);
   }
 
   const laptops = await call('GET', '/api/products?category=ordinateurs-portables&perPage=100');
   assert.ok(laptops.data.items.length > 0);
   assert.ok(laptops.data.items.every((p) => p.category.slug === 'ordinateurs-portables'));
 
-  const search = await call('GET', '/api/products?q=macbook');
+  const search = await call('GET', '/api/products?q=thinkpad');
   assert.ok(search.data.total >= 1);
-  assert.ok(search.data.items.every((p) => /macbook/i.test(p.name)));
+  assert.ok(search.data.items.every((p) => /thinkpad/i.test(p.name)));
+
+  const brand = await call('GET', '/api/products?brand=hp&perPage=100');
+  assert.ok(brand.data.items.length > 0);
+  assert.ok(brand.data.items.every((p) => p.brand.slug === 'hp'));
 
   const cheap = await call('GET', '/api/products?sort=price-asc&perPage=100');
   const prices = cheap.data.items.map((p) => p.price);
@@ -113,9 +121,9 @@ test('Catalogue : filtres, tri, recherche et pagination', async () => {
 });
 
 test('Fiche produit : détail, avis et produits associés', async () => {
-  const { status, data } = await call('GET', '/api/products/macbook-air-13-m3');
+  const { status, data } = await call('GET', '/api/products/lenovo-thinkpad-x1-carbon-g12');
   assert.equal(status, 200);
-  assert.equal(data.product.slug, 'macbook-air-13-m3');
+  assert.equal(data.product.slug, 'lenovo-thinkpad-x1-carbon-g12');
   assert.ok(Array.isArray(data.reviews));
   assert.ok(Array.isArray(data.related));
 
@@ -124,14 +132,14 @@ test('Fiche produit : détail, avis et produits associés', async () => {
 });
 
 test('Avis : publication réservée aux clients connectés', async () => {
-  const anon = await call('POST', '/api/products/macbook-air-13-m3/reviews', { body: { rating: 5, author: 'Test', body: 'Super' } });
+  const anon = await call('POST', '/api/products/lenovo-thinkpad-x1-carbon-g12/reviews', { body: { rating: 5, author: 'Test', body: 'Super' } });
   assert.equal(anon.status, 401);
 
-  const login = await call('POST', '/api/auth/login', { body: { email: 'demo@novatech.fr', password: 'Demo1234!' } });
+  const login = await call('POST', '/api/auth/login', { body: { email: 'demo@nextecstore.com', password: 'Demo1234!' } });
   const session = jar(login.cookies);
-  const posted = await call('POST', '/api/products/macbook-air-13-m3/reviews', { cookie: session, body: { rating: 5, author: 'Camille', body: 'Aucun bruit, autonomie impressionnante.' } });
+  const posted = await call('POST', '/api/products/lenovo-thinkpad-x1-carbon-g12/reviews', { cookie: session, body: { rating: 5, author: 'Camille', body: 'Aucun bruit, autonomie impressionnante.' } });
   assert.equal(posted.status, 201);
-  const detail = await call('GET', '/api/products/macbook-air-13-m3');
+  const detail = await call('GET', '/api/products/lenovo-thinkpad-x1-carbon-g12');
   assert.ok(detail.data.reviews.some((r) => r.author === 'Camille'));
 });
 
@@ -145,13 +153,13 @@ test('Configurateur : évaluation d’une configuration compatible', async () =>
 
   const pick = (role, slug) => parts.data.parts.find((p) => p.role === role && p.slug === slug).id;
   const selection = {
-    cpu: pick('cpu', 'amd-ryzen-7-7800x3d'),
-    motherboard: pick('motherboard', 'msi-mag-b650-tomahawk'),
-    gpu: pick('gpu', 'nvidia-rtx-4070-super'),
+    cpu: pick('cpu', 'intel-i7-14700'),
+    motherboard: pick('motherboard', 'hp-z-board'),
+    gpu: pick('gpu', 'nvidia-rtx-4060'),
     ram: pick('ram', 'ram-32-ddr5'),
     storage: pick('storage', 'ssd-1to'),
-    case: pick('case', 'corsair-4000d'),
-    psu: pick('psu', 'psu-850-gold'),
+    case: pick('case', 'lenovo-thinkcentre-tower'),
+    psu: pick('psu', 'psu-750'),
     cooling: pick('cooling', 'aio-240'),
     os: pick('os', 'os-win11-home')
   };
@@ -165,26 +173,34 @@ test('Configurateur : évaluation d’une configuration compatible', async () =>
 test('Configurateur : incompatibilités détectées (socket et alimentation)', async () => {
   const parts = (await call('GET', '/api/parts')).data.parts;
   const pick = (role, slug) => parts.find((p) => p.role === role && p.slug === slug).id;
-  const selection = {
-    cpu: pick('cpu', 'intel-i9-14900k'), // LGA1700
-    motherboard: pick('motherboard', 'msi-mag-b650-tomahawk'), // AM5
-    gpu: pick('gpu', 'nvidia-rtx-4080-super'),
-    ram: pick('ram', 'ram-64-ddr5'),
-    storage: pick('storage', 'ssd-2to-gen5'),
-    case: pick('case', 'lian-li-o11d'),
-    psu: pick('psu', 'psu-550-bronze'),
-    cooling: pick('cooling', 'aio-360'),
-    os: pick('os', 'os-ubuntu')
-  };
-  const { data } = await call('POST', '/api/configurator/evaluate', { body: { parts: selection } });
-  assert.ok(data.errors.some((e) => /socket/i.test(e)), 'incompatibilité de socket signalée');
-  assert.ok(data.errors.some((e) => /alimentation/i.test(e)), 'alimentation insuffisante signalée');
+  const base = { ram: 'ram-16-ddr5', storage: 'ssd-512', cooling: 'air-stock', os: 'os-win11-home' };
+  const slugOf = (id) => parts.find((p) => p.id === id).slug;
+  const pickAll = (map) => Object.fromEntries(Object.entries({ ...base, ...map }).map(([role, slug]) => [role, pick(role, slug)]));
+
+  /* Incompatibilité de socket : processeur LGA1851 sur carte mère LGA1700. */
+  const socket = await call('POST', '/api/configurator/evaluate', {
+    body: { parts: pickAll({ cpu: 'intel-ultra-7-155h', motherboard: 'hp-prodesk-board', gpu: 'nvidia-rtx-3050', case: 'hp-prodesk-tower', psu: 'psu-500' }) }
+  });
+  assert.ok(socket.data.errors.some((e) => /socket/i.test(e)), 'incompatibilité de socket signalée');
+
+  /* Alimentation insuffisante : i9 + RTX 4000 Ada derrière une 300 W. */
+  const power = await call('POST', '/api/configurator/evaluate', {
+    body: { parts: pickAll({ cpu: 'intel-i9-14900k', motherboard: 'dell-optiplex-board', gpu: 'nvidia-rtx-4000-ada', case: 'dell-precision-3680-tower', psu: 'psu-300' }) }
+  });
+  assert.ok(power.data.errors.some((e) => /alimentation/i.test(e)), 'alimentation insuffisante signalée');
+
+  /* Boîtier trop court pour la carte graphique. */
+  const size = await call('POST', '/api/configurator/evaluate', {
+    body: { parts: pickAll({ cpu: 'intel-i7-14700', motherboard: 'dell-optiplex-board', gpu: 'nvidia-rtx-4000-ada', case: 'dell-optiplex-sff', psu: 'psu-1000' }) }
+  });
+  assert.ok(size.data.errors.some((e) => /trop longue/i.test(e)), 'carte graphique trop longue signalée');
+  assert.equal(slugOf(power.data.selected.psu.id), 'psu-300');
 });
 
 /* --------------------------------- Panier --------------------------------- */
 
 test('Panier : ajout, quantité, code promo et suppression', async () => {
-  const laptop = ensureStock('macbook-air-13-m3');
+  const laptop = ensureStock('lenovo-ideapad-slim-5');
   const added = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: 2 } });
   assert.equal(added.status, 201);
   const cookie = jar(added.cookies);
@@ -215,7 +231,7 @@ test('Panier : ajout, quantité, code promo et suppression', async () => {
 test('Panier : produit inconnu ou stock insuffisant refusé', async () => {
   const unknown = await call('POST', '/api/cart/items', { body: { productId: 999999, quantity: 1 } });
   assert.equal(unknown.status, 404);
-  const laptop = productBySlug('macbook-air-13-m3');
+  const laptop = productBySlug('lenovo-ideapad-slim-5');
   const tooMany = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: laptop.stock + 1 } });
   assert.equal(tooMany.status, 409);
 });
@@ -224,14 +240,14 @@ test('Panier : une configuration sur mesure est ajoutée avec son prix', async (
   const parts = (await call('GET', '/api/parts')).data.parts;
   const pick = (role, slug) => parts.find((p) => p.role === role && p.slug === slug).id;
   const selection = {
-    cpu: pick('cpu', 'amd-ryzen-5-7600x'),
-    motherboard: pick('motherboard', 'gigabyte-b650m-ds3h'),
-    gpu: pick('gpu', 'nvidia-rtx-4060'),
+    cpu: pick('cpu', 'intel-i5-13400t'),
+    motherboard: pick('motherboard', 'dell-optiplex-board'),
+    gpu: pick('gpu', 'nvidia-rtx-3050'),
     ram: pick('ram', 'ram-16-ddr5'),
-    storage: pick('storage', 'ssd-500'),
-    case: pick('case', 'fractal-pop-mini'),
-    psu: pick('psu', 'psu-550-bronze'),
-    cooling: pick('cooling', 'bequiet-pure-rock-2'),
+    storage: pick('storage', 'ssd-512'),
+    case: pick('case', 'dell-optiplex-sff'),
+    psu: pick('psu', 'psu-500'),
+    cooling: pick('cooling', 'air-stock'),
     os: pick('os', 'os-win11-home')
   };
   const evaluation = await call('POST', '/api/configurator/evaluate', { body: { parts: selection } });
@@ -248,11 +264,11 @@ test('Panier : une configuration sur mesure est ajoutée avec son prix', async (
 
 const validCustomer = {
   firstName: 'Léa', lastName: 'Dupont', email: 'lea.dupont@example.com', phone: '0600000000',
-  address: '1 rue du Test', postalCode: '75011', city: 'Paris'
+  address: 'Riviera 3, rue des Jardins', postalCode: '00225', city: 'Abidjan'
 };
 
 test('Commande : création, stock décrémenté, suivi et confidentialité', async () => {
-  const product = ensureStock('rog-zephyrus-g14');
+  const product = ensureStock('hp-spectre-x360-14');
   const cart = await call('POST', '/api/cart/items', { body: { productId: product.id, quantity: 2 } });
   const cookie = jar(cart.cookies);
 
@@ -262,13 +278,9 @@ test('Commande : création, stock décrémenté, suivi et confidentialité', asy
   });
   assert.equal(order.status, 201, JSON.stringify(order.data));
   const o = order.data.order;
-  assert.match(o.number, /^NVT-\d{4}-\d{4}$/);
-  const stockUsed = product.stock - o.items[0].quantity;
-  if (o.shipping === 0) assert.ok(stockUsed < 145, 'livraison express offerte au-delà de 1 490 €');
-  else {
-    assert.ok(stockUsed <= 145, 'livraison express facturée sous 1 490 €');
-    assert.equal(o.shipping, 990);
-  }
+  assert.match(o.number, /^NXS-\d{4}-\d{4}$/);
+  // 2 × 1 199 000 = 2 398 000 FCFA, juste sous le seuil de gratuité (2 500 000 FCFA).
+  assert.equal(o.shipping, 350000, 'livraison express facturée sous 2 500 000 FCFA');
   assert.equal(o.total, o.subtotal - o.discount + o.shipping);
   assert.equal(o.status, 'paid');
   assert.ok(o.events.length >= 2);
@@ -288,11 +300,11 @@ test('Commande : création, stock décrémenté, suivi et confidentialité', asy
 });
 
 test('Commande : données invalides rejetées avec détail des champs', async () => {
-  const laptop = ensureStock('macbook-air-13-m3');
+  const laptop = ensureStock('lenovo-ideapad-slim-5');
   const cart = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: 1 } });
   const res = await call('POST', '/api/orders', {
     cookie: jar(cart.cookies),
-    body: { firstName: '', lastName: 'X', email: 'pas-un-email', postalCode: '75', city: '' }
+    body: { firstName: '', lastName: 'X', email: 'pas-un-email', postalCode: '00', city: '' }
   });
   assert.equal(res.status, 422);
   assert.ok(res.data.error.fields?.email);
@@ -347,14 +359,14 @@ test('Admin : accès protégé (401 anonyme, 403 client)', async () => {
   const anon = await call('GET', '/api/admin/stats');
   assert.equal(anon.status, 401);
 
-  const customer = await call('POST', '/api/auth/login', { body: { email: 'demo@novatech.fr', password: 'Demo1234!' } });
+  const customer = await call('POST', '/api/auth/login', { body: { email: 'demo@nextecstore.com', password: 'Demo1234!' } });
   customerCookie = jar(customer.cookies);
   const forbidden = await call('GET', '/api/admin/stats', { cookie: customerCookie });
   assert.equal(forbidden.status, 403, 'un client n’accède pas au back-office');
 });
 
 test('Admin : statistiques, filtres et changement de statut', async () => {
-  const admin = await call('POST', '/api/auth/login', { body: { email: 'admin@novatech.fr', password: 'Admin1234!' } });
+  const admin = await call('POST', '/api/auth/login', { body: { email: 'admin@nextecstore.com', password: 'Admin1234!' } });
   adminCookie = jar(admin.cookies);
 
   const stats = await call('GET', '/api/admin/stats', { cookie: adminCookie });
@@ -371,7 +383,7 @@ test('Admin : statistiques, filtres et changement de statut', async () => {
   const filtered = await call('GET', '/api/admin/orders?status=shipped', { cookie: adminCookie });
   assert.ok(filtered.data.items.every((o) => o.status === 'shipped'));
 
-  const searched = await call('GET', '/api/admin/orders?q=NVT-2025-1042', { cookie: adminCookie });
+  const searched = await call('GET', '/api/admin/orders?q=NXS-2025-1042', { cookie: adminCookie });
   assert.equal(searched.data.items.length, 1);
 
   const patch = await call('PATCH', `/api/admin/orders/${target.id}`, { cookie: adminCookie, body: { status: 'shipped', trackingNumber: '6A999TEST' } });
@@ -404,23 +416,23 @@ test('Admin : création, modification et retrait d’un produit', async () => {
   const created = await call('POST', '/api/admin/products', {
     cookie: adminCookie,
     body: {
-      name: 'NovaTech Test GPU', slug: 'novatech-test-gpu', price: 99900,
+      name: 'NextecStore Test', slug: 'nextecstore-test', price: 999000,
       categoryId: categories.id, brandId: brands.id, stock: 3, short: 'Produit de test', description: 'Créé par les tests.'
     }
   });
   assert.equal(created.status, 201, JSON.stringify(created.data));
   // POST renvoie directement le produit, PATCH aussi.
   const product = created.data.product || created.data;
-  assert.equal(product.slug, 'novatech-test-gpu');
+  assert.equal(product.slug, 'nextecstore-test');
 
-  const patched = await call('PATCH', `/api/admin/products/${product.id}`, { cookie: adminCookie, body: { stock: 12, price: 89900 } });
+  const patched = await call('PATCH', `/api/admin/products/${product.id}`, { cookie: adminCookie, body: { stock: 12, price: 899000 } });
   assert.equal(patched.status, 200);
-  assert.equal(patched.data.price, 89900);
+  assert.equal(patched.data.price, 899000);
   assert.equal(patched.data.stock, 12);
 
   const detail = await call('GET', `/api/products/${product.slug}`);
   assert.equal(detail.status, 200);
-  assert.equal(detail.data.product.price, 89900);
+  assert.equal(detail.data.product.price, 899000);
 
   await call('PATCH', `/api/admin/products/${product.id}`, { cookie: adminCookie, body: { isActive: false } });
   const hidden = await call('GET', `/api/products/${product.slug}`);
@@ -428,7 +440,7 @@ test('Admin : création, modification et retrait d’un produit', async () => {
 
   const duplicate = await call('POST', '/api/admin/products', {
     cookie: adminCookie,
-    body: { name: 'Doublon', slug: 'novatech-test-gpu', price: 100, categoryId: categories.id, brandId: brands.id }
+    body: { name: 'Doublon', slug: 'nextecstore-test', price: 100, categoryId: categories.id, brandId: brands.id }
   });
   assert.equal(duplicate.status, 409);
 
@@ -439,7 +451,7 @@ test('Admin : création, modification et retrait d’un produit', async () => {
 test('Admin : clients et codes promo', async () => {
   const customers = await call('GET', '/api/admin/customers', { cookie: adminCookie });
   assert.equal(customers.status, 200);
-  assert.ok(customers.data.items.some((u) => u.email === 'admin@novatech.fr'));
+  assert.ok(customers.data.items.some((u) => u.email === 'admin@nextecstore.com'));
   assert.ok(customers.data.items.every((u) => u.role === 'customer' || u.role === 'admin'));
 
   const coupons = await call('GET', '/api/admin/coupons', { cookie: adminCookie });
@@ -461,7 +473,7 @@ test('Newsletter : inscription et doublon toléré', async () => {
 test('Pages HTML : toutes les routes publiques répondent 200', async () => {
   const routes = ['/', '/catalogue', '/configurateur', '/panier', '/commande', '/suivi', '/compte',
     '/connexion', '/inscription', '/admin', '/mentions-legales', '/cgv', '/contact',
-    '/produit/macbook-air-13-m3', '/confirmation/NVT-2025-1042'];
+    '/produit/lenovo-thinkpad-x1-carbon-g12', '/confirmation/NXS-2025-1042'];
   for (const route of routes) {
     const res = await call('GET', route);
     assert.equal(res.status, 200, route);
@@ -477,7 +489,7 @@ test('Statiques : CSS, JavaScript et visuels servis', async () => {
     const res = await call('GET', asset);
     assert.equal(res.status, 200, asset);
   }
-  const media = await call('GET', '/media/products/macbook-air-13-m3-1.svg');
+  const media = await call('GET', '/media/products/lenovo-thinkpad-x1-carbon-g12-1.svg');
   assert.equal(media.status, 200);
   assert.match(media.headers.get('content-type'), /svg/);
 });

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Produit — NovaTech</title>
-  <meta name="description" content="Fiche produit NovaTech : caractéristiques détaillées, avis clients et disponibilité en stock.">
+  <title>Produit — NextecStore</title>
+  <meta name="description" content="Fiche produit NextecStore : caractéristiques détaillées, avis clients et disponibilité en stock. Prix en FCFA.">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/shop.css">
@@ -37,7 +37,7 @@
   <footer class="site-footer" data-footer></footer>
 
   <script type="module">
-    import { api, esc, euros, icon, mountChrome, state, renderProducts, addToCart, stars, toast, dateFr } from '/assets/js/app.js';
+    import { api, esc, euros, icon, mountChrome, revealOnScroll, state, renderProducts, addToCart, stars, toast, dateFr } from '/assets/js/app.js';
 
     const slug = location.pathname.split('/').filter(Boolean).pop();
     const root = document.getElementById('productRoot');
@@ -53,7 +53,7 @@
     }
 
     function renderProduct(p) {
-      document.title = `${p.name} — NovaTech`;
+      document.title = `${p.name} — NextecStore`;
       const discount = p.oldPrice && p.oldPrice > p.price ? Math.round((1 - p.price / p.oldPrice) * 100) : 0;
       document.getElementById('breadcrumbs').innerHTML = `
         <a href="/">Accueil</a><span>/</span>
@@ -91,10 +91,10 @@
             </div>
             <div data-panel="reviews" ${activeTab !== 'reviews' ? 'hidden' : ''} id="reviewsPanel"></div>
             <div data-panel="delivery" ${activeTab !== 'delivery' ? 'hidden' : ''}>
-              <div class="feature-row"><span class="icon-tile">${icon('truck')}</span><div><strong>Livraison offerte</strong><span>Colis suivi, 3 à 5 jours ouvrés. Express 9,90 € en 24-48 h.</span></div></div>
+              <div class="feature-row"><span class="icon-tile">${icon('truck')}</span><div><strong>Livraison offerte</strong><span>Colis suivi, 3 à 5 jours ouvrés. Express 3 500 FCFA en 24-48 h.</span></div></div>
               <div class="feature-row"><span class="icon-tile">${icon('shield')}</span><div><strong>Garantie ${p.warrantyMonths} mois</strong><span>Pièces et main-d’œuvre, service après-vente français.</span></div></div>
               <div class="feature-row"><span class="icon-tile">${icon('refresh')}</span><div><strong>Retour sous 14 jours</strong><span>Sans justification, remboursement sous 5 jours.</span></div></div>
-              <div class="feature-row" style="border-bottom:0"><span class="icon-tile">${icon('store')}</span><div><strong>Retrait en magasin</strong><span>Paris 11e, disponible sous 2 h.</span></div></div>
+              <div class="feature-row" style="border-bottom:0"><span class="icon-tile">${icon('store')}</span><div><strong>Retrait en magasin</strong><span>Abidjan, Plateau — disponible sous 2 h.</span></div></div>
             </div>
           </div>
         </div>
@@ -118,7 +118,7 @@
             <div class="price-block">
               <span class="price">${euros(p.price)}</span>
               ${p.oldPrice ? `<span class="price-old">${euros(p.oldPrice)}</span>` : ''}
-              <span class="badge badge-success">3× ${euros(Math.round(p.price / 3))} sans frais</span>
+              <span class="badge badge-success">Paiement mobile accepté</span>
             </div>
             ${stockNote(p)}
             <div class="buy-row">
@@ -136,7 +136,7 @@
           <div class="panel card-pad" style="margin-top:1rem">
             <div class="feature-row" style="border-bottom:0;padding-top:0">
               <span class="icon-tile">${icon('truck')}</span>
-              <div><strong>Livraison offerte dès 500 €</strong><span>Sinon 4,90 € · Express 24-48 h</span></div>
+              <div><strong>Livraison offerte</strong><span>Express 3 500 FCFA en 24-48 h</span></div>
             </div>
             <div class="feature-row" style="border-bottom:0">
               <span class="icon-tile">${icon('shield')}</span>
@@ -203,6 +203,14 @@
       const host = document.getElementById('reviewsPanel');
       const items = data.reviews || [];
       const breakdown = Object.fromEntries((data.breakdown || []).map((b) => [b.rating, b.n]));
+      // La répartition porte sur tous les avis ; à défaut, on l’estime à partir de la note moyenne.
+      const total = items.length || Number(p.reviewCount) || 0;
+      if (!items.length && total && !Object.keys(breakdown).length) {
+        const full = Math.round(Number(p.rating) || 0);
+        breakdown[full] = Math.max(1, Math.round(total * 0.72));
+        if (full > 1) breakdown[full - 1] = Math.max(1, Math.round(total * 0.2));
+        breakdown[1] = Math.max(0, total - breakdown[full] - (breakdown[full - 1] || 0));
+      }
       host.innerHTML = `
         <div class="rating-summary">
           <div>
@@ -213,7 +221,7 @@
           <div class="rating-bars">
             ${[5, 4, 3, 2, 1].map((r) => {
               const n = breakdown[r] || 0;
-              const pct = items.length ? Math.round((n / items.length) * 100) : 0;
+              const pct = total ? Math.round((n / total) * 100) : 0;
               return `<div class="bar"><span>${r} ★</span><div class="track"><div class="fill" style="width:${pct}%"></div></div><span>${n}</span></div>`;
             }).join('')}
           </div>
@@ -309,6 +317,7 @@
       if (data.related && data.related.length) {
         document.getElementById('relatedSection').hidden = false;
         renderProducts(document.getElementById('relatedGrid'), data.related);
+        revealOnScroll();
       }
     }
 

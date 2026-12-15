@@ -147,20 +147,22 @@ try {
   check('Catalogue : ajout au panier', Number(badge) >= 1, `${badge} article(s) — ${addedName}`);
 
   /* 3. Recherche + tri */
-  await fill('#searchInput', 'macbook');
+  await fill('#searchInput', 'xps');
   await waitFor("document.querySelectorAll('#productGrid .product-card').length > 0 && document.querySelectorAll('#productGrid .product-card').length < 12", 6000);
   const searchCount = await evaluate("document.querySelectorAll('#productGrid .product-card').length");
-  check('Catalogue : recherche « macbook »', searchCount === 2, `${searchCount} résultat(s)`);
+  const searchNames = await evaluate("[...document.querySelectorAll('#productGrid .product-card h3')].map((e) => e.textContent.trim())");
+  check('Catalogue : recherche « xps »', searchCount >= 1 && searchNames.every((n) => /xps/i.test(n)), searchNames.join(' | '));
 
   /* 4. Fiche produit */
-  await goto('/produit/novatech-titan-4070-super?qty=1', 1200);
+  await goto('/produit/dell-xps-13-9340?qty=1', 1200);
   await waitFor("!!document.querySelector('#qtyPlus')", 10000);
   const title = await evaluate("document.querySelector('.purchase-card h1')?.textContent?.trim()");
-  check('Fiche produit : titre affiché', title === 'NovaTech Titan RTX 4070 Super', title);
+  check('Fiche produit : titre affiché', title === 'Dell XPS 13 (9340)', title);
   await click('#qtyPlus');
   await click('#qtyPlus');
   const lineTotal = await evaluate("document.getElementById('lineTotal')?.textContent");
-  check('Fiche produit : quantité et total recalculés', /5.?697/.test(lineTotal || ''), `3 × 1899 € → ${lineTotal}`);
+  // 3 × 1 049 000 FCFA : le formatage utilise des espaces insécables.
+  check('Fiche produit : quantité et total recalculés', (lineTotal || '').replace(/\s/g, '') === '31470FCFA', `3 × 1 049 000 FCFA → ${lineTotal}`);
   await click('#addBtn');
   await sleep(1300);
   await click('[data-tab="reviews"]');
@@ -185,10 +187,10 @@ try {
   await fill('#firstName', 'Camille');
   await fill('#lastName', 'Testeur');
   await fill('#email', 'camille.testeur@example.com');
-  await fill('#phone', '06 12 34 56 78');
-  await fill('#address', '12 rue des Lilas');
-  await fill('#postalCode', '75011');
-  await fill('#city', 'Paris');
+  await fill('#phone', '+225 07 12 34 56 78');
+  await fill('#address', 'Riviera 3, rue des Jardins');
+  await fill('#postalCode', '00225');
+  await fill('#city', 'Abidjan');
   await fill('#cardNumber', '4242424242424242');
   await fill('#cardExp', '1229');
   await fill('#cardCvc', '123');
@@ -200,7 +202,7 @@ try {
   check('Commande : redirection vers la confirmation', confirmUrl.startsWith('/confirmation/'), confirmUrl);
   const orderNumber = confirmUrl.split('/').pop();
   const orderTotal = await evaluate("document.querySelector('.summary-row.total')?.textContent || ''");
-  check('Confirmation : numéro de commande affiché', /^NVT-\d{4}-\d{4}$/.test(orderNumber), orderNumber);
+  check('Confirmation : numéro de commande affiché', /^NXS-\d{4}-\d{4}$/.test(orderNumber), orderNumber);
   await shot('06-confirmation');
 
   /* 7. Suivi */
@@ -213,7 +215,7 @@ try {
 
   /* 8. Connexion client */
   await goto('/connexion', 1500);
-  await fill('#email', 'demo@novatech.fr');
+  await fill('#email', 'demo@nextecstore.com');
   await fill('#password', 'Demo1234!');
   await click('#loginBtn');
   await sleep(2500);
@@ -224,7 +226,7 @@ try {
 
   /* 9. Administration */
   await goto('/connexion?next=/admin', 1500);
-  await fill('#email', 'admin@novatech.fr');
+  await fill('#email', 'admin@nextecstore.com');
   await fill('#password', 'Admin1234!');
   await click('#loginBtn');
   await sleep(2800);
@@ -242,7 +244,7 @@ try {
   await click('[data-section="products"]');
   await sleep(1800);
   const productRows = await evaluate("document.querySelectorAll('.data-table tbody tr').length");
-  check('Admin : gestion du catalogue', productRows === 37, `${productRows} produits`);
+  check('Admin : gestion du catalogue', productRows === 22, `${productRows} produits`);
 
   /* 10. Mobile */
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Administration — NovaTech</title>
+  <title>Administration — NextecStore</title>
   <meta name="robots" content="noindex">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
@@ -233,7 +233,7 @@
                 <td style="width:64px"><img src="${esc(p.image)}" alt="" style="width:48px;height:38px;object-fit:cover;border-radius:8px"></td>
                 <td><div style="font-weight:600">${esc(p.name)}</div><div class="dim" style="font-size:.74rem">${esc(p.brand.name)} · ${esc(p.sku)}</div></td>
                 <td>${esc(p.category.name)}</td>
-                <td><input class="input" type="number" min="0" step="0.01" value="${(p.price / 100).toFixed(2)}" data-price="${p.id}" style="width:110px;padding:.4rem .55rem"></td>
+                <td><input class="input" type="number" min="0" step="1" value="${Math.round(p.price / 100)}" data-price="${p.id}" style="width:110px;padding:.4rem .55rem"></td>
                 <td><input class="input" type="number" min="0" value="${p.stock}" data-stock="${p.id}" style="width:80px;padding:.4rem .55rem ${p.stock <= 5 ? ';border-color:var(--warning)' : ''}"></td>
                 <td><label class="checkbox"><input type="checkbox" data-active="${p.id}" ${p.isActive ? 'checked' : ''}> En ligne</label></td>
                 <td class="actions">
@@ -248,13 +248,13 @@
           <h3 style="margin-top:0">Ajouter un produit</h3>
           <form id="productForm" novalidate>
             <div class="form-grid">
-              <div class="field span-2"><label>Nom du produit</label><input class="input" name="name" required placeholder="NovaTech Vector RTX 4070"><span class="field-error" data-error="name"></span></div>
-              <div class="field"><label>Prix (€)</label><input class="input" name="price" type="number" min="0" step="0.01" required placeholder="1499"><span class="field-error" data-error="price"></span></div>
-              <div class="field"><label>Ancien prix (€, facultatif)</label><input class="input" name="oldPrice" type="number" min="0" step="0.01"></div>
+              <div class="field span-2"><label>Nom du produit</label><input class="input" name="name" required placeholder="Dell Latitude 7450"><span class="field-error" data-error="name"></span></div>
+              <div class="field"><label>Prix (FCFA)</label><input class="input" name="price" type="number" min="0" step="1" required placeholder="1199000"><span class="field-error" data-error="price"></span></div>
+              <div class="field"><label>Ancien prix (FCFA, facultatif)</label><input class="input" name="oldPrice" type="number" min="0" step="1"></div>
               <div class="field"><label>Catégorie</label><select class="select" name="categoryId">${categories.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div>
               <div class="field"><label>Marque</label><select class="select" name="brandId">${brands.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('')}</select></div>
               <div class="field"><label>Stock</label><input class="input" name="stock" type="number" min="0" value="10"></div>
-              <div class="field"><label>Identifiant URL (facultatif)</label><input class="input" name="slug" placeholder="novatech-vector"></div>
+              <div class="field"><label>Identifiant URL (facultatif)</label><input class="input" name="slug" placeholder="dell-latitude-7450"></div>
               <div class="field span-2"><label>Description courte</label><input class="input" name="short" placeholder="Un PC gaming 1440p ultra-silencieux"></div>
               <div class="field span-2"><label>Description</label><textarea class="textarea" name="description" rows="3"></textarea></div>
               <div class="field"><label class="checkbox"><input type="checkbox" name="isFeatured"> Mettre en avant</label></div>
@@ -351,7 +351,7 @@
             </tr>`).join('')}</tbody>
           </table>
         </div>
-        <div class="alert alert-info" style="margin-top:1rem">${icon('sparkles')} Les codes se gèrent dans la table <b>coupons</b> de la base SQLite. Modifier le code source <code>server/seed.js</code> puis supprimer <code>data/novatech.db</code> réinitialise les données de démonstration.</div>`);
+        <div class="alert alert-info" style="margin-top:1rem">${icon('sparkles')} Les codes se gèrent dans la table <b>coupons</b> de la base SQLite. Modifier le code source <code>server/seed.js</code> puis supprimer <code>data/nextecstore.db</code> réinitialise les données de démonstration.</div>`);
       bindNav();
       document.querySelectorAll('[data-copy]').forEach((btn) => btn.addEventListener('click', async () => {
         await navigator.clipboard.writeText(btn.dataset.copy);
@@ -379,7 +379,7 @@
         <span class="icon-tile" style="width:56px;height:56px;margin:0 auto 1rem">${icon('lock')}</span>
         <h1>Accès réservé</h1>
         <p class="muted">Connectez-vous avec un compte administrateur pour ouvrir le back-office.</p>
-        <div class="demo-hint">Admin de démonstration : <code>admin@novatech.fr</code> / <code>Admin1234!</code></div>
+        <div class="demo-hint">Admin de démonstration : <code>admin@nextecstore.com</code> / <code>Admin1234!</code></div>
         <a class="btn btn-primary btn-block" href="/connexion?next=/admin" style="margin-top:1rem">Se connecter</a>
       </div></div>`;
     }

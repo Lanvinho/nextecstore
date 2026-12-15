@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Configuration — NovaTech</title>
+  <title>Configuration — NextecStore</title>
   <meta name="description" content="Composez votre PC sur mesure : compatibilité vérifiée en temps réel, montage et tests inclus.">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
@@ -42,14 +42,14 @@
     const root = document.getElementById('configRoot');
     let roles = [];
     let byRole = {};
-    let buildFee = 4900;
+    let buildFee = 25000;
     let selection = {};
     let evaluation = null;
 
     const PRESETS = {
-      presetGaming: { cpu: 'intel-i7-14700k', motherboard: 'asus-rog-strix-z790-a', gpu: 'nvidia-rtx-4070-super', ram: 'ram-32-ddr5', storage: 'ssd-2to', case: 'novatech-mesh-air', psu: 'psu-850-gold', cooling: 'aio-240', os: 'os-win11-home' },
-      presetCreator: { cpu: 'amd-ryzen-7-7800x3d', motherboard: 'msi-mag-b650-tomahawk', gpu: 'nvidia-rtx-4080-super', ram: 'ram-64-ddr5', storage: 'ssd-2to-gen5', case: 'lian-li-o11d', psu: 'psu-1000-platinum', cooling: 'aio-360', os: 'os-win11-pro' },
-      presetOffice: { cpu: 'intel-i5-14400f', motherboard: 'asus-prime-b760m-a', gpu: 'igpu', ram: 'ram-16-ddr5', storage: 'ssd-500', case: 'fractal-pop-mini', psu: 'psu-550-bronze', cooling: 'air-stock', os: 'os-win11-home' }
+      presetGaming: { cpu: 'intel-i7-14700', motherboard: 'hp-z-board', gpu: 'nvidia-rtx-4060', ram: 'ram-32-ddr5', storage: 'ssd-1to', case: 'lenovo-thinkcentre-tower', psu: 'psu-750', cooling: 'aio-240', os: 'os-win11-home' },
+      presetCreator: { cpu: 'intel-i9-14900k', motherboard: 'dell-precision-3680-tower', gpu: 'nvidia-rtx-4000-ada', ram: 'ram-64-ddr5', storage: 'ssd-2to', case: 'dell-precision-3680-tower', psu: 'psu-1000', cooling: 'aio-360', os: 'os-win11-pro' },
+      presetOffice: { cpu: 'intel-i5-13400t', motherboard: 'dell-optiplex-board', gpu: 'igpu', ram: 'ram-16-ddr5', storage: 'ssd-512', case: 'dell-optiplex-sff', psu: 'psu-300', cooling: 'air-stock', os: 'os-win11-home' }
     };
 
     function priceRow(p) {
@@ -115,7 +115,7 @@
             ${icon('cart')} Ajouter ma config au panier
           </button>
           <button class="btn btn-ghost btn-block" type="button" id="resetBuild" style="margin-top:.5rem">Réinitialiser</button>
-          <p class="muted" style="font-size:.78rem;margin-top:1rem">Montage dans nos ateliers de Paris, test de stabilité 24 h, installation du système et mise à jour des pilotes inclus.</p>
+          <p class="muted" style="font-size:.78rem;margin-top:1rem">Assemblage dans nos ateliers d’Abidjan, test de stabilité 24 h, installation du système et mise à jour des pilotes inclus.</p>
         </aside>
       </div>`;
 

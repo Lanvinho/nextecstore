@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catalogue — NovaTech</title>
-  <meta name="description" content="Tous les ordinateurs, écrans, composants et accessoires NovaTech. Filtrez par catégorie, marque et budget.">
+  <title>Catalogue — NextecStore</title>
+  <meta name="description" content="Ordinateurs portables, PC de bureau et stations de travail Dell, HP et Lenovo. Prix en FCFA, filtres par catégorie, marque et budget.">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/shop.css">
@@ -20,7 +20,7 @@
         <div>
           <span class="eyebrow">Boutique</span>
           <h1 class="section-title" id="catalogTitle">Tout le catalogue</h1>
-          <p id="catalogIntro">37 références sélectionnées, testées et garanties par NovaTech.</p>
+          <p id="catalogIntro">Nos ordinateurs Dell, HP et Lenovo, testés et garantis par NextecStore.</p>
         </div>
         <div class="filters" id="quickFilters"></div>
       </div>
@@ -55,8 +55,8 @@
 
           <h4>Budget</h4>
           <div class="price-inputs">
-            <input class="input" type="number" min="0" step="50" id="minPrice" placeholder="Min €" aria-label="Prix minimum">
-            <input class="input" type="number" min="0" step="50" id="maxPrice" placeholder="Max €" aria-label="Prix maximum">
+            <input class="input" type="number" min="0" step="50" id="minPrice" placeholder="Min FCFA" aria-label="Prix minimum">
+            <input class="input" type="number" min="0" step="50" id="maxPrice" placeholder="Max FCFA" aria-label="Prix maximum">
           </div>
           <div class="filters" id="priceRanges" style="margin-top:.6rem;flex-direction:column;align-items:stretch"></div>
 
@@ -84,13 +84,13 @@
   <footer class="site-footer" data-footer></footer>
 
   <script type="module">
-    import { api, esc, icon, mountChrome, state, renderProducts, debounce, qs, toast } from '/assets/js/app.js';
+    import { api, esc, euros, icon, mountChrome, state, renderProducts, debounce, qs, toast } from '/assets/js/app.js';
 
     const PRICE_RANGES = [
-      { label: 'Moins de 500 €', min: 0, max: 50000 },
-      { label: '500 € – 1 000 €', min: 50000, max: 100000 },
-      { label: '1 000 € – 1 500 €', min: 100000, max: 150000 },
-      { label: '1 500 € et plus', min: 150000, max: '' }
+      { label: 'Moins de 500 000 FCFA', min: 0, max: 500000 },
+      { label: '500 000 – 1 000 000 FCFA', min: 500000, max: 1000000 },
+      { label: '1 000 000 – 1 500 000 FCFA', min: 1000000, max: 1500000 },
+      { label: '1 500 000 FCFA et plus', min: 1500000, max: '' }
     ];
 
     const filters = {
@@ -200,7 +200,7 @@
         chips.push({ label: b ? b.name : slug, clear: () => { filters.brands = filters.brands.filter((s) => s !== slug); } });
       });
       if (filters.q) chips.push({ label: `« ${filters.q} »`, clear: () => { filters.q = ''; } });
-      if (filters.min || filters.max) chips.push({ label: `${filters.min ? filters.min / 100 : 0} € – ${filters.max ? filters.max / 100 : '∞'} €`, clear: () => { filters.min = ''; filters.max = ''; } });
+      if (filters.min || filters.max) chips.push({ label: `${filters.min ? euros(filters.min) : '0 FCFA'} – ${filters.max ? euros(filters.max) : '∞'}`, clear: () => { filters.min = ''; filters.max = ''; } });
       if (filters.stock) chips.push({ label: 'En stock', clear: () => { filters.stock = false; } });
       if (filters.isNew) chips.push({ label: 'Nouveautés', clear: () => { filters.isNew = false; } });
 
@@ -217,7 +217,7 @@
     function renderTitle(total) {
       const cat = categories.find((c) => c.slug === filters.category);
       document.getElementById('catalogTitle').textContent = cat ? cat.name : 'Tout le catalogue';
-      document.getElementById('catalogIntro').textContent = cat ? cat.description : 'Ordinateurs portables, PC gaming assemblés à la main, écrans et composants, testés par nos techniciens.';
+      document.getElementById('catalogIntro').textContent = cat ? cat.description : 'Ordinateurs portables, PC de bureau et stations de travail Dell, HP et Lenovo, testés par nos techniciens.';
       document.getElementById('resultsCount').textContent = total ? `${total} produit${total > 1 ? 's' : ''}` : 'Aucun produit';
     }
 

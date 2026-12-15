@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Commande confirmée — NovaTech</title>
+  <title>Commande confirmée — NextecStore</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/css/styles.css">
   <link rel="stylesheet" href="/assets/css/shop.css">
@@ -58,7 +58,7 @@
         }
       }
 
-      document.title = `Commande ${order.number} confirmée — NovaTech`;
+      document.title = `Commande ${order.number} confirmée — NextecStore`;
       root.innerHTML = `
       <section class="confirm-hero">
         <div class="confirm-icon">${icon('checkCircle')}</div>
@@ -97,7 +97,7 @@
           </div>
           <div>
             <h4 style="font-size:.8rem;text-transform:uppercase;letter-spacing:.1em;color:var(--text-dim)">Paiement</h4>
-            <p class="muted" style="margin:0">${order.paymentMethod === 'card' ? 'Carte bancaire' : order.paymentMethod === 'paypal' ? 'PayPal' : 'Virement bancaire'}<br>Total : <b>${euros(order.total)}</b></p>
+            <p class="muted" style="margin:0">${order.paymentMethod === 'card' ? 'Carte bancaire' : order.paymentMethod === 'mobile' ? 'Mobile money' : 'Virement bancaire'}<br>Total : <b>${euros(order.total)}</b></p>
           </div>
         </div>
       </div>`;
