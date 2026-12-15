@@ -26,7 +26,9 @@ fs.mkdirSync(path.dirname(SECRET_FILE), { recursive: true });
 if (!fs.existsSync(SECRET_FILE)) fs.writeFileSync(SECRET_FILE, randomToken(32));
 const SESSION_SECRET = fs.readFileSync(SECRET_FILE, 'utf8').trim();
 
-const { db, seeded } = openDatabase(DB_FILE);
+// Connexion ouverte au démarrage (SQLite ou PostgreSQL) — voir `main()` en bas de fichier.
+let db = null;
+let dbInfo = { engine: 'sqlite', seeded: false };
 
 // Frais d’assemblage et de tests 24 h d’une configuration sur mesure (FCFA × 100).
 const BUILD_FEE = 25000;
@@ -185,16 +187,16 @@ function safeJson(value, fallback) {
 /*                                    Auth                                    */
 /* -------------------------------------------------------------------------- */
 
-function getUser(req) {
+async function getUser(req) {
   const cookies = parseCookies(req);
   const session = readSession(cookies.nvt_session);
   if (!session) return null;
-  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(session.sub);
+  const row = await db.get('SELECT * FROM users WHERE id = ?', session.sub);
   return row || null;
 }
 
-function requireAuth(req, res) {
-  const user = getUser(req);
+async function requireAuth(req, res) {
+  const user = await getUser(req);
   if (!user) {
     fail(res, 401, 'Vous devez être connecté pour effectuer cette action.');
     return null;
@@ -202,8 +204,8 @@ function requireAuth(req, res) {
   return user;
 }
 
-function requireAdmin(req, res) {
-  const user = requireAuth(req, res);
+async function requireAdmin(req, res) {
+  const user = await requireAuth(req, res);
   if (!user) return null;
   if (user.role !== 'admin') {
     fail(res, 403, 'Accès réservé à l’administration.');
@@ -216,15 +218,15 @@ function requireAdmin(req, res) {
 /*                                    Cart                                    */
 /* -------------------------------------------------------------------------- */
 
-function getOrCreateCart(req, res) {
+async function getOrCreateCart(req, res) {
   const cookies = parseCookies(req);
   let token = cookies.nvt_cid;
-  let cart = token ? db.prepare('SELECT * FROM carts WHERE token = ?').get(token) : null;
+  let cart = token ? await db.get('SELECT * FROM carts WHERE token = ?', token) : null;
   if (!cart) {
     token = token || randomToken(18);
-    const user = getUser(req);
-    const info = db.prepare('INSERT INTO carts (token, user_id) VALUES (?, ?)').run(token, user ? user.id : null);
-    cart = db.prepare('SELECT * FROM carts WHERE id = ?').get(Number(info.lastInsertRowid));
+    const user = await getUser(req);
+    const info = await db.run('INSERT INTO carts (token, user_id) VALUES (?, ?)', token, user ? user.id : null);
+    cart = await db.get('SELECT * FROM carts WHERE id = ?', Number(info.lastInsertRowid));
   }
   if (res && !res.headersSent) {
     res.setHeader('Set-Cookie', serializeCookie('nvt_cid', token, { maxAge: 30 * 86400 }));
@@ -232,12 +234,13 @@ function getOrCreateCart(req, res) {
   return cart;
 }
 
-function cartPayload(cart) {
-  const items = db.prepare(`
+async function cartPayload(cart) {
+  const rows = await db.all(`
     SELECT ci.*, p.slug AS product_slug, p.stock AS product_stock, p.price_cents AS current_price
     FROM cart_items ci LEFT JOIN products p ON p.id = ci.product_id
     WHERE ci.cart_id = ? ORDER BY ci.id
-  `).all(cart.id).map((row) => {
+  `, cart.id);
+  const items = rows.map((row) => {
     const unit = row.product_id && row.current_price != null && row.config_hash === '' ? Math.min(row.current_price, row.unit_price_cents) : row.unit_price_cents;
     return {
       id: row.id,
@@ -259,7 +262,7 @@ function cartPayload(cart) {
   let coupon = null;
   let discount = 0;
   if (cart.coupon_code) {
-    coupon = db.prepare('SELECT * FROM coupons WHERE code = ? AND active = 1').get(cart.coupon_code);
+    coupon = await db.get('SELECT * FROM coupons WHERE code = ? AND active = 1', cart.coupon_code);
     if (coupon) discount = computeDiscount(coupon, subtotal);
   }
   const shipping = 0;
@@ -277,22 +280,22 @@ function cartPayload(cart) {
   };
 }
 
-function addItem(cart, productId, quantity, config = null, configHash = '') {
-  const product = db.prepare('SELECT * FROM products WHERE id = ? AND is_active = 1').get(productId);
+async function addItem(cart, productId, quantity, config = null, configHash = '') {
+  const product = await db.get('SELECT * FROM products WHERE id = ? AND is_active = 1', productId);
   if (!product) return { error: 'Produit introuvable.', status: 404 };
   const qty = Math.max(1, Math.min(99, toInt(quantity, 1)));
-  const existing = db.prepare('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND config_hash = ?').get(cart.id, productId, configHash);
+  const existing = await db.get('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND config_hash = ?', cart.id, productId, configHash);
   const already = existing ? existing.quantity : 0;
   if (product.stock <= 0) return { error: 'Ce produit est en rupture de stock.' };
   if (already + qty > product.stock) return { error: `Stock insuffisant : ${product.stock} exemplaire(s) disponible(s).` };
   if (existing) {
-    db.prepare('UPDATE cart_items SET quantity = quantity + ? WHERE id = ?').run(qty, existing.id);
+    await db.run('UPDATE cart_items SET quantity = quantity + ? WHERE id = ?', qty, existing.id);
   } else {
-    db.prepare(`INSERT INTO cart_items (cart_id, product_id, name, sku, image, unit_price_cents, quantity, config, config_hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(cart.id, productId, product.name, product.sku, product.image, product.price_cents, qty, config || '', configHash);
+    await db.run(`INSERT INTO cart_items (cart_id, product_id, name, sku, image, unit_price_cents, quantity, config, config_hash)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    cart.id, productId, product.name, product.sku, product.image, product.price_cents, qty, config || '', configHash);
   }
-  db.prepare('UPDATE carts SET updated_at = ? WHERE id = ?').run(nowIso(), cart.id);
+  await db.run('UPDATE carts SET updated_at = ? WHERE id = ?', nowIso(), cart.id);
   return { ok: true };
 }
 
@@ -307,7 +310,7 @@ const PRODUCT_SELECT = `
   JOIN categories c ON c.id = p.category_id
 `;
 
-function listProducts(params) {
+async function listProducts(params) {
   const where = ['p.is_active = 1'];
   const args = [];
   if (params.category) {
@@ -351,8 +354,8 @@ function listProducts(params) {
   const page = Math.max(1, toInt(params.page, 1));
   const whereSql = `WHERE ${where.join(' AND ')}`;
 
-  const total = db.prepare(`SELECT COUNT(*) AS n FROM products p JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id ${whereSql}`).get(...args).n;
-  const rows = db.prepare(`${PRODUCT_SELECT} ${whereSql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`).all(...args, perPage, (page - 1) * perPage);
+  const total = (await db.get(`SELECT COUNT(*) AS n FROM products p JOIN brands b ON b.id = p.brand_id JOIN categories c ON c.id = p.category_id ${whereSql}`, ...args)).n;
+  const rows = await db.all(`${PRODUCT_SELECT} ${whereSql} ORDER BY ${orderBy} LIMIT ? OFFSET ?`, ...args, perPage, (page - 1) * perPage);
 
   return {
     items: rows.map(productRow),
@@ -379,8 +382,9 @@ const PART_ROLES = [
   { role: 'os', label: 'Système d’exploitation', required: true }
 ];
 
-function getParts() {
-  return db.prepare('SELECT * FROM parts WHERE is_active = 1 ORDER BY role, sort_order').all().map((p) => ({
+async function getParts() {
+  const rows = await db.all('SELECT * FROM parts WHERE is_active = 1 ORDER BY role, sort_order');
+  return rows.map((p) => ({
     id: p.id,
     role: p.role,
     slug: p.slug,
@@ -404,8 +408,8 @@ function scoreConfig(selected) {
   return { tier: 'Essentiel', label: 'Bureautique & multimédia', tone: 'entry' };
 }
 
-function evaluateConfig(partIds) {
-  const all = getParts();
+async function evaluateConfig(partIds) {
+  const all = await getParts();
   const byRole = {};
   for (const role of PART_ROLES) byRole[role.role] = all.filter((p) => p.role === role.role);
   const selected = {};
@@ -476,8 +480,8 @@ function evaluateConfig(partIds) {
 /*                                  Orders                                    */
 /* -------------------------------------------------------------------------- */
 
-function orderDetail(row) {
-  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(row.id).map((i) => ({
+async function orderDetail(row) {
+  const items = (await db.all('SELECT * FROM order_items WHERE order_id = ?', row.id)).map((i) => ({
     id: i.id,
     productId: i.product_id,
     name: i.name,
@@ -487,7 +491,7 @@ function orderDetail(row) {
     quantity: i.quantity,
     config: i.config ? safeJson(i.config, null) : null
   }));
-  const events = db.prepare('SELECT * FROM order_events WHERE order_id = ? ORDER BY id').all(row.id);
+  const events = await db.all('SELECT * FROM order_events WHERE order_id = ? ORDER BY id', row.id);
   return {
     id: row.id,
     number: row.number,
@@ -519,10 +523,10 @@ function orderDetail(row) {
   };
 }
 
-function placeOrder(user, body) {
-  const cart = db.prepare('SELECT * FROM carts WHERE token = ?').get(body.cartToken);
+async function placeOrder(user, body) {
+  const cart = await db.get('SELECT * FROM carts WHERE token = ?', body.cartToken);
   if (!cart) return { status: 400, error: 'Panier introuvable.' };
-  const cartData = cartPayload(cart);
+  const cartData = await cartPayload(cart);
   if (!cartData.items.length) return { status: 400, error: 'Votre panier est vide.' };
 
   const fields = {};
@@ -546,7 +550,7 @@ function placeOrder(user, body) {
   let coupon = null;
   let discount = cartData.discount;
   if (cart.coupon_code) {
-    coupon = db.prepare('SELECT * FROM coupons WHERE code = ? AND active = 1').get(cart.coupon_code);
+    coupon = await db.get('SELECT * FROM coupons WHERE code = ? AND active = 1', cart.coupon_code);
     if (coupon && (coupon.expires_at && coupon.expires_at < nowIso())) coupon = null;
     if (coupon && coupon.usage_limit != null && coupon.used_count >= coupon.usage_limit) coupon = null;
     if (coupon) discount = computeDiscount(coupon, cartData.subtotal);
@@ -555,73 +559,68 @@ function placeOrder(user, body) {
   const shipping = shippingCost(shippingMethod, cartData.subtotal);
   const total = Math.max(0, cartData.subtotal - discount + shipping);
   let number = orderNumber();
-  while (db.prepare('SELECT 1 FROM orders WHERE number = ?').get(number)) number = orderNumber();
+  while (await db.get('SELECT 1 FROM orders WHERE number = ?', number)) number = orderNumber();
 
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const info = db.prepare(`
+  return db.tx(async () => {
+    const info = await db.run(`
       INSERT INTO orders (number, user_id, email, first_name, last_name, phone, address, address2, postal_code, city,
         country, shipping_method, shipping_cents, subtotal_cents, discount_cents, total_cents, coupon_code,
         payment_method, status, note, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?, ?)
-    `).run(number, user ? user.id : null, email, String(body.firstName).trim(), String(body.lastName).trim(),
+    `, number, user ? user.id : null, email, String(body.firstName).trim(), String(body.lastName).trim(),
       String(body.phone || '').trim(), String(body.address).trim(), String(body.address2 || '').trim(),
       String(body.postalCode).trim(), String(body.city).trim(), String(body.country || 'Côte d’Ivoire').trim(),
       shippingMethod, shipping, cartData.subtotal, discount, total, coupon ? coupon.code : null,
       payment, String(body.note || '').slice(0, 500), nowIso(), nowIso());
 
     const orderId = Number(info.lastInsertRowid);
-    const insertItem = db.prepare(`
-      INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity, config)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
     for (const item of cartData.items) {
-      insertItem.run(orderId, item.productId, item.name, item.sku, item.image, item.unitPrice, item.quantity, item.config ? JSON.stringify(item.config) : '');
+      await db.run(`
+        INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity, config)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, orderId, item.productId, item.name, item.sku, item.image, item.unitPrice, item.quantity, item.config ? JSON.stringify(item.config) : '');
       if (item.productId) {
-        db.prepare('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?').run(item.quantity, item.productId);
+        await db.run('UPDATE products SET stock = MAX(0, stock - ?) WHERE id = ?', item.quantity, item.productId);
       }
     }
-    db.prepare("INSERT INTO order_events (order_id, status, message) VALUES (?, 'pending', 'Commande enregistrée')").run(orderId);
-    db.prepare("INSERT INTO order_events (order_id, status, message) VALUES (?, 'paid', 'Paiement confirmé (simulation)')").run(orderId);
-    if (coupon) db.prepare('UPDATE coupons SET used_count = used_count + 1 WHERE id = ?').run(coupon.id);
-    db.prepare('DELETE FROM cart_items WHERE cart_id = ?').run(cart.id);
-    db.prepare('UPDATE carts SET coupon_code = NULL WHERE id = ?').run(cart.id);
-    db.exec('COMMIT');
+    await db.run("INSERT INTO order_events (order_id, status, message) VALUES (?, 'pending', 'Commande enregistrée')", orderId);
+    await db.run("INSERT INTO order_events (order_id, status, message) VALUES (?, 'paid', 'Paiement confirmé (simulation)')", orderId);
+    if (coupon) await db.run('UPDATE coupons SET used_count = used_count + 1 WHERE id = ?', coupon.id);
+    await db.run('DELETE FROM cart_items WHERE cart_id = ?', cart.id);
+    await db.run('UPDATE carts SET coupon_code = NULL WHERE id = ?', cart.id);
 
-    const row = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
-    return { status: 201, order: orderDetail(row), cartToken: cart.token };
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+    const row = await db.get('SELECT * FROM orders WHERE id = ?', orderId);
+    return { status: 201, order: await orderDetail(row), cartToken: cart.token };
+  });
 }
 
 /* -------------------------------------------------------------------------- */
 /*                                   Admin                                    */
 /* -------------------------------------------------------------------------- */
 
-function adminStats() {
+async function adminStats() {
   const paidStatuses = ['paid', 'preparing', 'shipped', 'delivered'];
-  const revenue = db.prepare(`SELECT COALESCE(SUM(total_cents),0) AS n FROM orders WHERE status IN (${paidStatuses.map(() => '?').join(',')})`).get(...paidStatuses).n;
-  const ordersCount = db.prepare('SELECT COUNT(*) AS n FROM orders').get().n;
-  const customers = db.prepare("SELECT COUNT(*) AS n FROM users WHERE role = 'customer'").get().n;
-  const products = db.prepare('SELECT COUNT(*) AS n FROM products WHERE is_active = 1').get().n;
-  const lowStock = db.prepare('SELECT id, name, slug, stock FROM products WHERE stock <= 5 AND is_active = 1 ORDER BY stock ASC LIMIT 8').all();
-  const byStatus = db.prepare('SELECT status, COUNT(*) AS n FROM orders GROUP BY status').all();
-  const topProducts = db.prepare(`
+  const revenue = (await db.get(`SELECT COALESCE(SUM(total_cents),0) AS n FROM orders WHERE status IN (${paidStatuses.map(() => '?').join(',')})`, ...paidStatuses)).n;
+  const ordersCount = (await db.get('SELECT COUNT(*) AS n FROM orders')).n;
+  const customers = (await db.get("SELECT COUNT(*) AS n FROM users WHERE role = 'customer'")).n;
+  const products = (await db.get('SELECT COUNT(*) AS n FROM products WHERE is_active = 1')).n;
+  const lowStock = await db.all('SELECT id, name, slug, stock FROM products WHERE stock <= 5 AND is_active = 1 ORDER BY stock ASC LIMIT 8');
+  const byStatus = await db.all('SELECT status, COUNT(*) AS n FROM orders GROUP BY status');
+  const topProducts = await db.all(`
     SELECT oi.name, oi.image, SUM(oi.quantity) AS qty, SUM(oi.quantity * oi.unit_price_cents) AS revenue
     FROM order_items oi JOIN orders o ON o.id = oi.order_id
     WHERE o.status IN (${paidStatuses.map(() => '?').join(',')})
-    GROUP BY oi.name ORDER BY qty DESC LIMIT 5
-  `).all(...paidStatuses);
-  const recent = db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 6').all().map(orderDetail);
+    GROUP BY oi.name, oi.image ORDER BY qty DESC LIMIT 5
+  `, ...paidStatuses);
+  const recentOrders = await db.all('SELECT * FROM orders ORDER BY id DESC LIMIT 6');
+  const recent = await Promise.all(recentOrders.map((row) => orderDetail(row)));
   const daily = [];
   for (let i = 13; i >= 0; i--) {
     const day = new Date(Date.now() - i * 86400000).toISOString().slice(0, 10);
-    const row = db.prepare(`SELECT COALESCE(SUM(total_cents),0) AS revenue, COUNT(*) AS orders FROM orders WHERE date(created_at) = ? AND status IN (${paidStatuses.map(() => '?').join(',')})`).get(day, ...paidStatuses);
+    const row = await db.get(`SELECT COALESCE(SUM(total_cents),0) AS revenue, COUNT(*) AS orders FROM orders WHERE date(created_at) = ? AND status IN (${paidStatuses.map(() => '?').join(',')})`, day, ...paidStatuses);
     daily.push({ date: day, revenue: row.revenue, orders: row.orders });
   }
-  const average = db.prepare(`SELECT COALESCE(AVG(total_cents),0) AS n FROM orders WHERE status IN (${paidStatuses.map(() => '?').join(',')})`).get(...paidStatuses).n;
+  const average = (await db.get(`SELECT COALESCE(AVG(total_cents),0) AS n FROM orders WHERE status IN (${paidStatuses.map(() => '?').join(',')})`, ...paidStatuses)).n;
   return {
     revenue,
     ordersCount,
@@ -704,110 +703,112 @@ async function handleApi(req, res, url) {
 
   /* --------------------------------- Public -------------------------------- */
   if (pathname === '/api/health' && method === 'GET') {
-    return json(res, 200, { status: 'ok', database: 'sqlite', products: db.prepare('SELECT COUNT(*) AS n FROM products').get().n });
+    const products = await db.get('SELECT COUNT(*) AS n FROM products');
+    return json(res, 200, { status: 'ok', database: db.name, products: products.n });
   }
 
   if (pathname === '/api/bootstrap' && method === 'GET') {
-    const user = getUser(req);
-    const categories = db.prepare(`
+    const user = await getUser(req);
+    const categories = await db.all(`
       SELECT c.*, (SELECT COUNT(*) FROM products p WHERE p.category_id = c.id AND p.is_active = 1) AS product_count
       FROM categories c ORDER BY c.sort_order
-    `).all();
-    const brands = db.prepare(`
+    `);
+    const brands = await db.all(`
       SELECT b.*, (SELECT COUNT(*) FROM products p WHERE p.brand_id = b.id AND p.is_active = 1) AS product_count
       FROM brands b ORDER BY b.name
-    `).all();
-    const featured = db.prepare(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND p.is_featured = 1 ORDER BY p.rating DESC LIMIT 8`).all().map(productRow);
-    const newest = db.prepare(`${PRODUCT_SELECT} WHERE p.is_active = 1 ORDER BY p.is_new DESC, p.id DESC LIMIT 4`).all().map(productRow);
-    const cart = getOrCreateCart(req, res);
+    `);
+    const featured = (await db.all(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND p.is_featured = 1 ORDER BY p.rating DESC LIMIT 8`)).map(productRow);
+    const newest = (await db.all(`${PRODUCT_SELECT} WHERE p.is_active = 1 ORDER BY p.is_new DESC, p.id DESC LIMIT 4`)).map(productRow);
+    const cart = await getOrCreateCart(req, res);
+    const counts = {
+      products: (await db.get('SELECT COUNT(*) AS n FROM products WHERE is_active = 1')).n,
+      orders: (await db.get('SELECT COUNT(*) AS n FROM orders')).n,
+      reviews: (await db.get('SELECT COUNT(*) AS n FROM reviews')).n,
+      rating: Math.round((await db.get('SELECT COALESCE(AVG(rating),0) AS n FROM reviews')).n * 10) / 10
+    };
     return json(res, 200, {
       categories: categories.map((c) => ({ slug: c.slug, name: c.name, description: c.description, image: c.image, productCount: c.product_count })),
       brands: brands.map((b) => ({ slug: b.slug, name: b.name, tagline: b.tagline, productCount: b.product_count })),
       featured,
       newest,
       user: publicUser(user),
-      cartCount: cartPayload(cart).count,
+      cartCount: (await cartPayload(cart)).count,
       shipping: Object.values(SHIPPING),
-      stats: {
-        products: db.prepare('SELECT COUNT(*) AS n FROM products WHERE is_active = 1').get().n,
-        orders: db.prepare('SELECT COUNT(*) AS n FROM orders').get().n,
-        reviews: db.prepare('SELECT COUNT(*) AS n FROM reviews').get().n,
-        rating: Math.round((db.prepare('SELECT COALESCE(AVG(rating),0) AS n FROM reviews').get().n) * 10) / 10
-      }
+      stats: counts
     });
   }
 
   if (pathname === '/api/products' && method === 'GET') {
-    return json(res, 200, listProducts(q));
+    return json(res, 200, await listProducts(q));
   }
 
   const productMatch = pathname.match(/^\/api\/products\/([^/]+)$/);
   if (productMatch && method === 'GET') {
-    const row = db.prepare(`${PRODUCT_SELECT} WHERE p.slug = ? AND p.is_active = 1`).get(productMatch[1]);
+    const row = await db.get(`${PRODUCT_SELECT} WHERE p.slug = ? AND p.is_active = 1`, productMatch[1]);
     if (!row) return fail(res, 404, 'Produit introuvable.');
     const product = productRow(row);
-    const reviews = db.prepare('SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC').all(row.id).map((r) => ({
+    const reviews = (await db.all('SELECT * FROM reviews WHERE product_id = ? ORDER BY created_at DESC', row.id)).map((r) => ({
       id: r.id, author: r.author, rating: r.rating, title: r.title, body: r.body, verified: Boolean(r.verified), createdAt: r.created_at
     }));
-    const related = db.prepare(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND p.category_id = ? AND p.id != ? ORDER BY p.rating DESC LIMIT 4`).all(row.category_id, row.id).map(productRow);
-    const breakdown = db.prepare('SELECT rating, COUNT(*) AS n FROM reviews WHERE product_id = ? GROUP BY rating').all(row.id);
+    const related = (await db.all(`${PRODUCT_SELECT} WHERE p.is_active = 1 AND p.category_id = ? AND p.id != ? ORDER BY p.rating DESC LIMIT 4`, row.category_id, row.id)).map(productRow);
+    const breakdown = await db.all('SELECT rating, COUNT(*) AS n FROM reviews WHERE product_id = ? GROUP BY rating', row.id);
     return json(res, 200, { product, reviews, related, breakdown });
   }
 
   const reviewMatch = pathname.match(/^\/api\/products\/([^/]+)\/reviews$/);
   if (reviewMatch && method === 'POST') {
-    const user = requireAuth(req, res);
+    const user = await requireAuth(req, res);
     if (!user) return;
-    const product = db.prepare('SELECT * FROM products WHERE slug = ?').get(reviewMatch[1]);
+    const product = await db.get('SELECT * FROM products WHERE slug = ?', reviewMatch[1]);
     if (!product) return fail(res, 404, 'Produit introuvable.');
     const body = await readBody(req);
     const rating = Math.min(5, Math.max(1, toInt(body.rating, 0)));
     if (!rating) return fail(res, 422, 'Note invalide.', { rating: 'Choisissez une note entre 1 et 5.' });
     if (!String(body.author || '').trim()) return fail(res, 422, 'Nom requis.', { author: 'Indiquez un nom.' });
-    db.prepare('INSERT INTO reviews (product_id, user_id, author, rating, title, body, verified) VALUES (?, ?, ?, ?, ?, ?, 0)')
-      .run(product.id, user.id, String(body.author).slice(0, 60), rating, String(body.title || '').slice(0, 120), String(body.body || '').slice(0, 2000));
-    const agg = db.prepare('SELECT AVG(rating) AS avg, COUNT(*) AS n FROM reviews WHERE product_id = ?').get(product.id);
-    db.prepare('UPDATE products SET rating = ?, review_count = ? WHERE id = ?').run(Math.round(agg.avg * 10) / 10, agg.n, product.id);
+    await db.run('INSERT INTO reviews (product_id, user_id, author, rating, title, body, verified) VALUES (?, ?, ?, ?, ?, ?, 0)',
+      product.id, user.id, String(body.author).slice(0, 60), rating, String(body.title || '').slice(0, 120), String(body.body || '').slice(0, 2000));
+    const agg = await db.get('SELECT AVG(rating) AS avg, COUNT(*) AS n FROM reviews WHERE product_id = ?', product.id);
+    await db.run('UPDATE products SET rating = ?, review_count = ? WHERE id = ?', Math.round(agg.avg * 10) / 10, agg.n, product.id);
     return json(res, 201, { ok: true, rating: Math.round(agg.avg * 10) / 10, reviewCount: agg.n });
   }
 
   if (pathname === '/api/categories' && method === 'GET') {
-    return json(res, 200, db.prepare('SELECT * FROM categories ORDER BY sort_order').all());
+    return json(res, 200, await db.all('SELECT * FROM categories ORDER BY sort_order'));
   }
 
   if (pathname === '/api/parts' && method === 'GET') {
-    const parts = getParts();
+    const parts = await getParts();
     return json(res, 200, { roles: PART_ROLES, parts, buildFee: BUILD_FEE, byRole: Object.fromEntries(PART_ROLES.map((r) => [r.role, parts.filter((p) => p.role === r.role)])) });
   }
 
   if (pathname === '/api/configurator/evaluate' && method === 'POST') {
     const body = await readBody(req);
     if (!body.parts || typeof body.parts !== 'object') return fail(res, 400, 'Sélection invalide.');
-    return json(res, 200, evaluateConfig(body.parts));
+    return json(res, 200, await evaluateConfig(body.parts));
   }
 
   /* ---------------------------------- Cart --------------------------------- */
   if (pathname === '/api/cart' && method === 'GET') {
-    const cart = getOrCreateCart(req, res);
-    return json(res, 200, cartPayload(cart));
+    const cart = await getOrCreateCart(req, res);
+    return json(res, 200, await cartPayload(cart));
   }
 
   if (pathname === '/api/cart/items' && method === 'POST') {
-    const user = getUser(req);
-    const cart = getOrCreateCart(req, res);
-    if (user && !cart.user_id) db.prepare('UPDATE carts SET user_id = ? WHERE id = ?').run(user.id, cart.id);
+    const user = await getUser(req);
+    const cart = await getOrCreateCart(req, res);
+    if (user && !cart.user_id) await db.run('UPDATE carts SET user_id = ? WHERE id = ?', user.id, cart.id);
     const body = await readBody(req);
-    const result = addItem(cart, toInt(body.productId, 0), body.quantity, null, '');
+    const result = await addItem(cart, toInt(body.productId, 0), body.quantity, null, '');
     if (result.error) return fail(res, result.status || 409, result.error);
-    return json(res, 201, cartPayload(cart));
+    return json(res, 201, await cartPayload(cart));
   }
 
   if (pathname === '/api/cart/config' && method === 'POST') {
-    getOrCreateCart(req, res);
+    await getOrCreateCart(req, res);
     const body = await readBody(req);
-    const evaluation = evaluateConfig(body.parts || {});
+    const evaluation = await evaluateConfig(body.parts || {});
     if (evaluation.errors.length) return fail(res, 422, evaluation.errors[0], { parts: evaluation.errors.join(' ') });
-    const cart = getOrCreateCart(req, res);
+    const cart = await getOrCreateCart(req, res);
     const selected = evaluation.selected;
     const ids = Object.keys(selected).sort().map((k) => `${k}:${selected[k].id}`);
     const configHash = crypto.createHash('sha1').update(ids.join('|')).digest('hex').slice(0, 16);
@@ -818,70 +819,70 @@ async function handleApi(req, res, url) {
       tier: evaluation.build.tier,
       summary: `${selected.cpu.name} · ${selected.gpu.slug === 'igpu' ? 'Graphique intégré' : selected.gpu.name} · ${selected.ram.name} · ${selected.storage.name}`
     };
-    const product = db.prepare("SELECT * FROM products WHERE slug = 'hp-spectre-x360-14'").get();
+    const product = await db.get("SELECT * FROM products WHERE slug = 'hp-spectre-x360-14'");
     const quantity = Math.max(1, Math.min(5, toInt(body.quantity, 1)));
-    const existing = db.prepare('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND config_hash = ?').get(cart.id, product.id, configHash);
+    const existing = await db.get('SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ? AND config_hash = ?', cart.id, product.id, configHash);
     if (existing) {
-      db.prepare('UPDATE cart_items SET quantity = quantity + ? WHERE id = ?').run(quantity, existing.id);
+      await db.run('UPDATE cart_items SET quantity = quantity + ? WHERE id = ?', quantity, existing.id);
     } else {
-      db.prepare(`INSERT INTO cart_items (cart_id, product_id, name, sku, image, unit_price_cents, quantity, config, config_hash)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .run(cart.id, product.id, `NextecStore Sur Mesure — ${evaluation.build.tier}`, `NXS-CUSTOM-${configHash.slice(0, 6).toUpperCase()}`,
-          '/media/config/custom-pc.svg', evaluation.grandTotal, quantity, JSON.stringify(config), configHash);
+      await db.run(`INSERT INTO cart_items (cart_id, product_id, name, sku, image, unit_price_cents, quantity, config, config_hash)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      cart.id, product.id, `NextecStore Sur Mesure — ${evaluation.build.tier}`, `NXS-CUSTOM-${configHash.slice(0, 6).toUpperCase()}`,
+      '/media/config/custom-pc.svg', evaluation.grandTotal, quantity, JSON.stringify(config), configHash);
     }
-    return json(res, 201, cartPayload(cart));
+    return json(res, 201, await cartPayload(cart));
   }
 
   const cartItemMatch = pathname.match(/^\/api\/cart\/items\/(\d+)$/);
   if (cartItemMatch && (method === 'PATCH' || method === 'DELETE')) {
-    const cart = getOrCreateCart(req, res);
-    const item = db.prepare('SELECT * FROM cart_items WHERE id = ? AND cart_id = ?').get(Number(cartItemMatch[1]), cart.id);
+    const cart = await getOrCreateCart(req, res);
+    const item = await db.get('SELECT * FROM cart_items WHERE id = ? AND cart_id = ?', Number(cartItemMatch[1]), cart.id);
     if (!item) return fail(res, 404, 'Article introuvable dans le panier.');
     if (method === 'DELETE') {
-      db.prepare('DELETE FROM cart_items WHERE id = ?').run(item.id);
+      await db.run('DELETE FROM cart_items WHERE id = ?', item.id);
     } else {
       const body = await readBody(req);
       const quantity = toInt(body.quantity, 0);
       if (quantity <= 0) {
-        db.prepare('DELETE FROM cart_items WHERE id = ?').run(item.id);
+        await db.run('DELETE FROM cart_items WHERE id = ?', item.id);
       } else {
         if (item.product_id) {
-          const product = db.prepare('SELECT stock FROM products WHERE id = ?').get(item.product_id);
+          const product = await db.get('SELECT stock FROM products WHERE id = ?', item.product_id);
           if (product && quantity > product.stock) return fail(res, 409, `Stock insuffisant : ${product.stock} exemplaire(s).`);
         }
-        db.prepare('UPDATE cart_items SET quantity = ? WHERE id = ?').run(Math.min(quantity, 99), item.id);
+        await db.run('UPDATE cart_items SET quantity = ? WHERE id = ?', Math.min(quantity, 99), item.id);
       }
     }
-    db.prepare('UPDATE carts SET updated_at = ? WHERE id = ?').run(nowIso(), cart.id);
-    return json(res, 200, cartPayload(cart));
+    await db.run('UPDATE carts SET updated_at = ? WHERE id = ?', nowIso(), cart.id);
+    return json(res, 200, await cartPayload(cart));
   }
 
   if (pathname === '/api/cart/coupon' && method === 'POST') {
-    const cart = getOrCreateCart(req, res);
+    const cart = await getOrCreateCart(req, res);
     const body = await readBody(req);
     const code = String(body.code || '').trim().toUpperCase();
     if (!code) return fail(res, 422, 'Saisissez un code promo.');
-    const coupon = db.prepare('SELECT * FROM coupons WHERE code = ? AND active = 1').get(code);
+    const coupon = await db.get('SELECT * FROM coupons WHERE code = ? AND active = 1', code);
     if (!coupon) return fail(res, 404, 'Ce code promo n’existe pas ou n’est plus actif.');
     if (coupon.expires_at && coupon.expires_at < nowIso()) return fail(res, 410, 'Ce code promo a expiré.');
     if (coupon.usage_limit != null && coupon.used_count >= coupon.usage_limit) return fail(res, 410, 'Ce code promo a atteint sa limite d’utilisation.');
-    const subtotal = cartPayload(cart).subtotal;
+    const subtotal = (await cartPayload(cart)).subtotal;
     if (subtotal < coupon.min_subtotal_cents) {
       return fail(res, 422, `Ce code nécessite un panier d’au moins ${Math.round(coupon.min_subtotal_cents / 100).toLocaleString('fr-FR')} FCFA.`);
     }
-    db.prepare('UPDATE carts SET coupon_code = ? WHERE id = ?').run(code, cart.id);
-    return json(res, 200, cartPayload(db.prepare('SELECT * FROM carts WHERE id = ?').get(cart.id)));
+    await db.run('UPDATE carts SET coupon_code = ? WHERE id = ?', code, cart.id);
+    return json(res, 200, await cartPayload(await db.get('SELECT * FROM carts WHERE id = ?', cart.id)));
   }
 
   if (pathname === '/api/cart/coupon' && method === 'DELETE') {
-    const cart = getOrCreateCart(req, res);
-    db.prepare('UPDATE carts SET coupon_code = NULL WHERE id = ?').run(cart.id);
-    return json(res, 200, cartPayload(cart));
+    const cart = await getOrCreateCart(req, res);
+    await db.run('UPDATE carts SET coupon_code = NULL WHERE id = ?', cart.id);
+    return json(res, 200, await cartPayload(cart));
   }
 
   /* ---------------------------------- Auth --------------------------------- */
   if (pathname === '/api/auth/me' && method === 'GET') {
-    return json(res, 200, { user: publicUser(getUser(req)) });
+    return json(res, 200, { user: publicUser(await getUser(req)) });
   }
 
   if (pathname === '/api/auth/register' && method === 'POST') {
@@ -894,22 +895,22 @@ async function handleApi(req, res, url) {
     if (!String(body.firstName || '').trim()) fields.firstName = 'Prénom requis.';
     if (!String(body.lastName || '').trim()) fields.lastName = 'Nom requis.';
     if (Object.keys(fields).length) return fail(res, 422, 'Veuillez vérifier le formulaire.', fields);
-    if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) return fail(res, 409, 'Un compte existe déjà avec cette adresse.', { email: 'Adresse déjà utilisée.' });
-    const info = db.prepare('INSERT INTO users (email, password_hash, first_name, last_name, phone) VALUES (?, ?, ?, ?, ?)')
-      .run(email, hashPassword(password), String(body.firstName).trim(), String(body.lastName).trim(), String(body.phone || '').trim());
-    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(Number(info.lastInsertRowid));
+    if (await db.get('SELECT 1 FROM users WHERE email = ?', email)) return fail(res, 409, 'Un compte existe déjà avec cette adresse.', { email: 'Adresse déjà utilisée.' });
+    const info = await db.run('INSERT INTO users (email, password_hash, first_name, last_name, phone) VALUES (?, ?, ?, ?, ?)',
+      email, hashPassword(password), String(body.firstName).trim(), String(body.lastName).trim(), String(body.phone || '').trim());
+    const user = await db.get('SELECT * FROM users WHERE id = ?', Number(info.lastInsertRowid));
     return json(res, 201, { user: publicUser(user) }, { 'Set-Cookie': serializeCookie('nvt_session', createSession(user.id), { maxAge: 7 * 86400 }) });
   }
 
   if (pathname === '/api/auth/login' && method === 'POST') {
     const body = await readBody(req);
     const email = String(body.email || '').trim().toLowerCase();
-    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    const user = await db.get('SELECT * FROM users WHERE email = ?', email);
     if (!user || !verifyPassword(String(body.password || ''), user.password_hash)) {
       return fail(res, 401, 'E-mail ou mot de passe incorrect.');
     }
     const cookies = parseCookies(req);
-    if (cookies.nvt_cid) db.prepare('UPDATE carts SET user_id = ? WHERE token = ?').run(user.id, cookies.nvt_cid);
+    if (cookies.nvt_cid) await db.run('UPDATE carts SET user_id = ? WHERE token = ?', user.id, cookies.nvt_cid);
     return json(res, 200, { user: publicUser(user) }, { 'Set-Cookie': serializeCookie('nvt_session', createSession(user.id), { maxAge: 7 * 86400 }) });
   }
 
@@ -920,47 +921,47 @@ async function handleApi(req, res, url) {
   /* --------------------------------- Orders -------------------------------- */
   if (pathname === '/api/orders' && method === 'POST') {
     const body = await readBody(req);
-    const user = getUser(req);
+    const user = await getUser(req);
     if (!body.cartToken) {
       const cookies = parseCookies(req);
       body.cartToken = cookies.nvt_cid;
     }
-    const result = placeOrder(user, body);
+    const result = await placeOrder(user, body);
     if (result.error) return fail(res, result.status, result.error, result.fields);
     return json(res, 201, { order: result.order });
   }
 
   if (pathname === '/api/orders/mine' && method === 'GET') {
-    const user = requireAuth(req, res);
+    const user = await requireAuth(req, res);
     if (!user) return;
     const rows = user.role === 'admin'
-      ? db.prepare('SELECT * FROM orders ORDER BY id DESC').all()
-      : db.prepare('SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY id DESC').all(user.id, user.email);
-    return json(res, 200, rows.map(orderDetail));
+      ? await db.all('SELECT * FROM orders ORDER BY id DESC')
+      : await db.all('SELECT * FROM orders WHERE user_id = ? OR email = ? ORDER BY id DESC', user.id, user.email);
+    return json(res, 200, await Promise.all(rows.map((row) => orderDetail(row))));
   }
 
   const orderTrackMatch = pathname.match(/^\/api\/orders\/([A-Za-z0-9-]+)$/);
   if (orderTrackMatch && method === 'GET') {
-    const order = db.prepare('SELECT * FROM orders WHERE number = ?').get(orderTrackMatch[1]);
+    const order = await db.get('SELECT * FROM orders WHERE number = ?', orderTrackMatch[1]);
     if (!order) return fail(res, 404, 'Aucune commande ne correspond à ce numéro.');
-    const user = getUser(req);
+    const user = await getUser(req);
     const providedEmail = String(q.email || '').trim().toLowerCase();
     const isOwner = user && (user.id === order.user_id || user.email.toLowerCase() === order.email.toLowerCase() || user.role === 'admin');
     if (!isOwner && (!providedEmail || providedEmail !== order.email.toLowerCase())) {
       return fail(res, 403, 'Indiquez l’adresse e-mail utilisée lors de la commande.');
     }
-    return json(res, 200, { order: orderDetail(order), steps: STATUS_FLOW, statuses: ORDER_STATUSES });
+    return json(res, 200, { order: await orderDetail(order), steps: STATUS_FLOW, statuses: ORDER_STATUSES });
   }
 
   /* ---------------------------------- Admin -------------------------------- */
   if (pathname === '/api/admin/stats' && method === 'GET') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    return json(res, 200, adminStats());
+    return json(res, 200, await adminStats());
   }
 
   if (pathname === '/api/admin/orders' && method === 'GET') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
     const where = [];
     const args = [];
@@ -974,37 +975,39 @@ async function handleApi(req, res, url) {
       args.push(like, like, like, like);
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const rows = db.prepare(`SELECT * FROM orders ${whereSql} ORDER BY id DESC`).all(...args);
-    return json(res, 200, { items: rows.map(orderDetail), total: rows.length });
+    const rows = await db.all(`SELECT * FROM orders ${whereSql} ORDER BY id DESC`, ...args);
+    return json(res, 200, { items: await Promise.all(rows.map((row) => orderDetail(row))), total: rows.length });
   }
 
   const adminOrderMatch = pathname.match(/^\/api\/admin\/orders\/(\d+)$/);
   if (adminOrderMatch && method === 'PATCH') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(Number(adminOrderMatch[1]));
+    const order = await db.get('SELECT * FROM orders WHERE id = ?', Number(adminOrderMatch[1]));
     if (!order) return fail(res, 404, 'Commande introuvable.');
     const body = await readBody(req);
     if (body.status && !ORDER_STATUSES[body.status]) return fail(res, 422, 'Statut invalide.');
     const status = body.status || order.status;
     const tracking = body.trackingNumber != null ? String(body.trackingNumber).slice(0, 60) : order.tracking_number;
-    db.prepare('UPDATE orders SET status = ?, tracking_number = ?, updated_at = ? WHERE id = ?').run(status, tracking, nowIso(), order.id);
+    await db.run('UPDATE orders SET status = ?, tracking_number = ?, updated_at = ? WHERE id = ?', status, tracking, nowIso(), order.id);
     if (body.status && body.status !== order.status) {
       const labels = { preparing: 'Commande en préparation', shipped: 'Colis expédié', delivered: 'Colis livré', cancelled: 'Commande annulée', refunded: 'Commande remboursée', paid: 'Paiement confirmé' };
-      db.prepare('INSERT INTO order_events (order_id, status, message) VALUES (?, ?, ?)').run(order.id, status, labels[status] || ORDER_STATUSES[status].label);
+      await db.run('INSERT INTO order_events (order_id, status, message) VALUES (?, ?, ?)', order.id, status, labels[status] || ORDER_STATUSES[status].label);
     }
-    return json(res, 200, orderDetail(db.prepare('SELECT * FROM orders WHERE id = ?').get(order.id)));
+    return json(res, 200, await orderDetail(await db.get('SELECT * FROM orders WHERE id = ?', order.id)));
   }
 
   if (pathname === '/api/admin/products' && method === 'GET') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const rows = db.prepare(`${PRODUCT_SELECT} ORDER BY p.id DESC`).all();
-    return json(res, 200, { items: rows.map(productRow), categories: db.prepare('SELECT * FROM categories ORDER BY sort_order').all(), brands: db.prepare('SELECT * FROM brands ORDER BY name').all() });
+    const rows = await db.all(`${PRODUCT_SELECT} ORDER BY p.id DESC`);
+    const categories = await db.all('SELECT * FROM categories ORDER BY sort_order');
+    const brands = await db.all('SELECT * FROM brands ORDER BY name');
+    return json(res, 200, { items: rows.map(productRow), categories, brands });
   }
 
   if (pathname === '/api/admin/products' && method === 'POST') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
     const body = await readBody(req);
     const fields = {};
@@ -1018,26 +1021,26 @@ async function handleApi(req, res, url) {
     if (!body.categoryId) fields.categoryId = 'Catégorie requise.';
     if (!body.brandId) fields.brandId = 'Marque requise.';
     if (Object.keys(fields).length) return fail(res, 422, 'Veuillez vérifier le formulaire.', fields);
-    if (db.prepare('SELECT 1 FROM products WHERE slug = ?').get(slug)) return fail(res, 409, 'Cet identifiant produit existe déjà.', { slug: 'Identifiant déjà utilisé.' });
+    if (await db.get('SELECT 1 FROM products WHERE slug = ?', slug)) return fail(res, 409, 'Cet identifiant produit existe déjà.', { slug: 'Identifiant déjà utilisé.' });
     const sku = String(body.sku || '').trim() || `NXS-${slug.slice(0, 12).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
     const image = String(body.image || '').trim() || `/media/products/${slug}-1.svg`;
     const stock = Math.max(0, toInt(body.stock, 0));
-    const info = db.prepare(`
+    const info = await db.run(`
       INSERT INTO products (slug, name, brand_id, category_id, sku, price_cents, old_price_cents, short_description, description,
         image, gallery, specs, highlights, stock, rating, review_count, is_featured, is_new, is_active, warranty_months)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, 1, ?)
-    `).run(slug, name, toInt(body.brandId), toInt(body.categoryId), sku, price,
-      body.oldPrice ? toInt(body.oldPrice) : null, String(body.short || ''), String(body.description || ''),
-      image, JSON.stringify([image]), JSON.stringify(body.specs || {}), JSON.stringify(body.highlights || []),
-      stock, body.isFeatured ? 1 : 0, body.isNew ? 1 : 0, toInt(body.warrantyMonths, 24));
-    return json(res, 201, productRow(db.prepare(`${PRODUCT_SELECT} WHERE p.id = ?`).get(Number(info.lastInsertRowid))));
+    `, slug, name, toInt(body.brandId), toInt(body.categoryId), sku, price,
+    body.oldPrice ? toInt(body.oldPrice) : null, String(body.short || ''), String(body.description || ''),
+    image, JSON.stringify([image]), JSON.stringify(body.specs || {}), JSON.stringify(body.highlights || []),
+    stock, body.isFeatured ? 1 : 0, body.isNew ? 1 : 0, toInt(body.warrantyMonths, 24));
+    return json(res, 201, productRow(await db.get(`${PRODUCT_SELECT} WHERE p.id = ?`, Number(info.lastInsertRowid))));
   }
 
   const adminProductMatch = pathname.match(/^\/api\/admin\/products\/(\d+)$/);
   if (adminProductMatch && method === 'PATCH') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(Number(adminProductMatch[1]));
+    const product = await db.get('SELECT * FROM products WHERE id = ?', Number(adminProductMatch[1]));
     if (!product) return fail(res, 404, 'Produit introuvable.');
     const body = await readBody(req);
     const next = {
@@ -1051,27 +1054,27 @@ async function handleApi(req, res, url) {
       is_featured: body.isFeatured != null ? (body.isFeatured ? 1 : 0) : product.is_featured,
       is_new: body.isNew != null ? (body.isNew ? 1 : 0) : product.is_new
     };
-    db.prepare(`UPDATE products SET name = ?, price_cents = ?, old_price_cents = ?, stock = ?, short_description = ?, description = ?, is_active = ?, is_featured = ?, is_new = ? WHERE id = ?`)
-      .run(next.name, next.price_cents, next.old_price_cents, next.stock, next.short_description, next.description, next.is_active, next.is_featured, next.is_new, product.id);
-    return json(res, 200, productRow(db.prepare(`${PRODUCT_SELECT} WHERE p.id = ?`).get(product.id)));
+    await db.run(`UPDATE products SET name = ?, price_cents = ?, old_price_cents = ?, stock = ?, short_description = ?, description = ?, is_active = ?, is_featured = ?, is_new = ? WHERE id = ?`,
+      next.name, next.price_cents, next.old_price_cents, next.stock, next.short_description, next.description, next.is_active, next.is_featured, next.is_new, product.id);
+    return json(res, 200, productRow(await db.get(`${PRODUCT_SELECT} WHERE p.id = ?`, product.id)));
   }
 
   if (pathname === '/api/admin/customers' && method === 'GET') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    const rows = db.prepare(`
+    const rows = await db.all(`
       SELECT u.id, u.email, u.first_name, u.last_name, u.phone, u.role, u.created_at,
         COUNT(o.id) AS orders_count, COALESCE(SUM(o.total_cents),0) AS spent
       FROM users u LEFT JOIN orders o ON o.user_id = u.id
-      GROUP BY u.id ORDER BY u.id DESC
-    `).all();
+      GROUP BY u.id, u.email, u.first_name, u.last_name, u.phone, u.role, u.created_at ORDER BY u.id DESC
+    `);
     return json(res, 200, { items: rows });
   }
 
   if (pathname === '/api/admin/coupons' && method === 'GET') {
-    const admin = requireAdmin(req, res);
+    const admin = await requireAdmin(req, res);
     if (!admin) return;
-    return json(res, 200, { items: db.prepare('SELECT * FROM coupons ORDER BY id').all() });
+    return json(res, 200, { items: await db.all('SELECT * FROM coupons ORDER BY id') });
   }
 
   if (pathname === '/api/newsletter' && method === 'POST') {
@@ -1079,7 +1082,7 @@ async function handleApi(req, res, url) {
     const email = String(body.email || '').trim().toLowerCase();
     if (!emailRe.test(email)) return fail(res, 422, 'Adresse e-mail invalide.');
     try {
-      db.prepare('INSERT INTO newsletter (email) VALUES (?)').run(email);
+      await db.run('INSERT INTO newsletter (email) VALUES (?)', email);
     } catch {
       return json(res, 200, { ok: true, message: 'Vous êtes déjà inscrit à la newsletter.' });
     }
@@ -1125,7 +1128,7 @@ const server = http.createServer(async (req, res) => {
       if (!target.startsWith(PUBLIC_DIR)) return fail(res, 403, 'Accès refusé.');
       if (fs.existsSync(target)) return serveFile(res, target, req, { cache: true });
       if (pathname.startsWith('/media/products/')) {
-        const fallback = createProductSvg(path.basename(pathname, '.svg'));
+        const fallback = await createProductSvg(path.basename(pathname, '.svg'));
         res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=3600' });
         return res.end(fallback);
       }
@@ -1138,7 +1141,7 @@ const server = http.createServer(async (req, res) => {
 
     const productPage = pathname.match(/^\/produit\/([^/]+)$/);
     if (productPage) {
-      const exists = db.prepare('SELECT 1 FROM products WHERE slug = ? AND is_active = 1').get(productPage[1]);
+      const exists = await db.get('SELECT 1 FROM products WHERE slug = ? AND is_active = 1', productPage[1]);
       if (!exists) {
         res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
         return res.end(fs.readFileSync(path.join(PUBLIC_DIR, '404.html')));
@@ -1160,7 +1163,7 @@ const server = http.createServer(async (req, res) => {
       return res.end('User-agent: *\nDisallow: /admin\nDisallow: /api\n');
     }
     if (pathname === '/sitemap.xml') {
-      const products = db.prepare('SELECT slug FROM products WHERE is_active = 1').all();
+      const products = await db.all('SELECT slug FROM products WHERE is_active = 1');
       const urls = ['/', '/catalogue', '/configurateur', '/suivi'].map((p) => `<url><loc>http://localhost:${PORT}${p}</loc></url>`)
         .concat(products.map((p) => `<url><loc>http://localhost:${PORT}/produit/${p.slug}</loc></url>`));
       res.writeHead(200, { 'Content-Type': 'application/xml' });
@@ -1183,9 +1186,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 /* Génère un visuel de secours pour les produits ajoutés depuis l’administration. */
-function createProductSvg(fileBase) {
+async function createProductSvg(fileBase) {
   const slug = fileBase.replace(/-\d+$/, '');
-  const row = db.prepare('SELECT p.name, c.name AS cat FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug = ?').get(slug);
+  const row = await db.get('SELECT p.name, c.name AS cat FROM products p JOIN categories c ON c.id = p.category_id WHERE p.slug = ?', slug);
   const name = row ? row.name : 'NextecStore';
   const cat = row ? row.cat : 'Ordinateur';
   const initial = name.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'NX';
@@ -1205,8 +1208,8 @@ function escapeXml(str) {
 
 const shutdown = () => {
   console.log('\nArrêt du serveur…');
-  server.close(() => {
-    try { db.close(); } catch { /* ignore */ }
+  server.close(async () => {
+    try { await db?.close(); } catch { /* ignore */ }
     process.exit(0);
   });
   setTimeout(() => process.exit(0), 3000).unref();
@@ -1214,18 +1217,33 @@ const shutdown = () => {
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
 
-if (process.env.NODE_ENV !== 'test') {
-  server.listen(PORT, HOST, () => {
-    const total = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
-    console.log('');
-    console.log('  ███  NextecStore');
-    const prices = db.prepare('SELECT MIN(price_cents) AS min, MAX(price_cents) AS max FROM products WHERE is_active = 1').get();
-    console.log(`  Boutique   http://${HOST}:${PORT}`);
-    console.log(`  Admin      http://${HOST}:${PORT}/admin  (admin@nextecstore.com / Admin1234!)`);
-    console.log(`  SQLite     ${path.relative(ROOT, DB_FILE) || DB_FILE} — ${total} produits${seeded ? ' (base initialisée)' : ''}`);
-    console.log(`  Prix       ${(prices.min / 100).toLocaleString('fr-FR')} à ${(prices.max / 100).toLocaleString('fr-FR')} FCFA`);
-    console.log('');
-  });
+/* Ouvre la base (SQLite ou PostgreSQL selon DATABASE_URL) puis démarre l’écoute. */
+async function main() {
+  const opened = await openDatabase({ dbFile: DB_FILE });
+  db = opened.db;
+  dbInfo = { engine: opened.engine, seeded: opened.seeded, target: opened.target };
+
+  if (process.env.NODE_ENV !== 'test') {
+    server.listen(PORT, HOST, async () => {
+      const prices = await db.get('SELECT COUNT(*) AS n, MIN(price_cents) AS min, MAX(price_cents) AS max FROM products WHERE is_active = 1');
+      const label = opened.engine === 'postgres' ? 'PostgreSQL' : 'SQLite    ';
+      const where = opened.engine === 'postgres'
+        ? String(opened.target).replace(/:\/\/([^:]+):[^@]*@/, '://$1:***@')
+        : (path.relative(ROOT, DB_FILE) || DB_FILE);
+      console.log('');
+      console.log('  ███  NextecStore');
+      console.log(`  Boutique   http://${HOST}:${PORT}`);
+      console.log(`  Admin      http://${HOST}:${PORT}/admin  (admin@nextecstore.com / Admin1234!)`);
+      console.log(`  ${label} ${where} — ${prices.n} produits${opened.seeded ? ' (base initialisée)' : ''}`);
+      console.log(`  Prix       ${(prices.min / 100).toLocaleString('fr-FR')} à ${(prices.max / 100).toLocaleString('fr-FR')} FCFA`);
+      if (opened.engine === 'postgres' && opened.fallbackReason) console.log(`  ⚠  ${opened.fallbackReason}`);
+      console.log('');
+    });
+  }
+  return opened;
 }
 
-export { server, db };
+const ready = main();
+
+export { server, ready, dbInfo };
+export function getDb() { return db; }

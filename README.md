@@ -1,22 +1,43 @@
 # NextecStore — boutique d’ordinateurs Dell, HP et Lenovo
 
 Site e-commerce complet (vitrine, catalogue, panier, commande, suivi, compte client
-et back-office administrateur) adossé à une **base de données SQLite**.
+et back-office administrateur) adossé à une **base de données PostgreSQL**
+(SQLite reste disponible en secours, sans installation).
 
 NextecStore ne vend qu’**une seule famille de produits** : des ordinateurs
 **Dell, HP et Lenovo** (portables, portables professionnels, PC de bureau et
 stations de travail). Tous les prix sont affichés **en francs CFA (FCFA / XOF)**.
 
-Projet **sans aucune dépendance externe** : uniquement la bibliothèque standard de
-Node.js (`node:http`, `node:sqlite`, `node:crypto`). Aucun `npm install` n’est
-nécessaire — lancez simplement le serveur.
+Le serveur HTTP n’utilise que la bibliothèque standard de Node.js
+(`node:http`, `node:crypto`) ; la seule dépendance npm est le pilote
+**`pg`** qui relie le site à PostgreSQL. SQLite, lui, est intégré à Node
+(`node:sqlite`) et ne demande aucune installation.
 
 ---
 
 ## Démarrage
 
+### 1. Installer les dépendances
+
 ```bash
-node server/index.js
+npm install
+```
+
+### 2. Démarrer PostgreSQL (une seule fois par session de travail)
+
+```bash
+npm run db:start      # démarre le serveur PostgreSQL local (port 5433)
+npm run db:status     # vérifie qu’il tourne et affiche le nombre de produits
+```
+
+La première fois (ou après un `git clone`), `npm run db:setup` télécharge et
+installe un PostgreSQL **privé au projet** dans `data/pg` (aucun droit
+administrateur, aucune installation système).
+
+### 3. Lancer le site
+
+```bash
+npm start
 ```
 
 Puis ouvrez <http://127.0.0.1:3000>.
@@ -25,10 +46,44 @@ Puis ouvrez <http://127.0.0.1:3000>.
 | --- | --- | --- |
 | `PORT` | `3000` | Port d’écoute |
 | `HOST` | `127.0.0.1` | Interface d’écoute |
-| `DB_FILE` | `data/nextecstore.db` | Emplacement de la base SQLite |
+| `DATABASE_URL` | lue dans `data/postgres.json` | Adresse PostgreSQL (`postgresql://user:motdepasse@hote:5432/base`) |
+| `DATABASE_FILE` | — | `off` force SQLite même si PostgreSQL est configuré |
+| `DB_FILE` | `data/nextecstore.db` | Emplacement de la base SQLite (mode secours) |
 | `SECRET_FILE` | `data/.session-secret` | Clé HMAC des cookies de session |
 
-Prérequis : **Node.js ≥ 22.5** (module `node:sqlite` intégré). Testé avec Node 26.
+Prérequis : **Node.js ≥ 22.5** (module `node:sqlite` intégré). Testé avec Node 26
+et PostgreSQL 17.
+
+### PostgreSQL : commandes utiles
+
+```bash
+npm run db:start      # démarre le serveur local
+npm run db:stop       # l’arrête proprement
+npm run db:status     # état + nombre de produits
+npm run db:console    # ouvre psql sur la base nextecstore (SQL interactif)
+npm run db:import     # copie les données SQLite vers PostgreSQL
+npm run db:setup      # (ré)installe PostgreSQL sans droits administrateur
+```
+
+Réinitialiser PostgreSQL (vide le schéma, les données de démo sont recréées au
+prochain `npm start`) :
+
+```bash
+node scripts/pg.mjs reset
+```
+
+Explorer la base avec une interface graphique : **pgAdmin**, **DBeaver** ou
+**DataGrip** se connectent à `127.0.0.1:5433`, base `nextecstore`, utilisateur
+`postgres`, mot de passe `postgres`. Le fichier `data/postgres.json` contient
+cette adresse.
+
+### Revenir à SQLite (sans PostgreSQL)
+
+```bash
+# PowerShell
+$env:DATABASE_FILE="off"; npm start
+# ou supprimez data/postgres.json
+```
 
 ### Autres commandes
 
@@ -47,8 +102,9 @@ démonstration à un niveau plausible (avec la base et le serveur démarrés).
 
 ### Réinitialiser les données
 
-Supprimez la base puis relancez le serveur : le schéma et les données de
-démonstration sont recréés automatiquement.
+Avec PostgreSQL, `node scripts/pg.mjs reset` suffit. En SQLite, supprimez le
+fichier puis relancez le serveur : le schéma et les données de démonstration sont
+recréés automatiquement.
 
 ```powershell
 Remove-Item data/nextecstore.db*
@@ -139,9 +195,10 @@ car le XOF n’a pas de sous-unité.
 ```
 server/
   index.js      serveur HTTP : routage pages, API REST, sessions, statiques
-  db.js         ouverture SQLite (WAL, clés étrangères)
-  schema.js     schéma SQL complet
-  seed.js       données de démonstration (idempotent)
+  db.js         ouverture PostgreSQL (ou SQLite) — API asynchrone commune
+  pg-sql.js     traduction du SQL et du schéma SQLite vers PostgreSQL
+  schema.js     schéma SQL complet (référence SQLite)
+  seed.js       données de démonstration (idempotent, async)
   auth.js       hachage scrypt et jetons
   commerce.js   livraison, remises, statuts, numérotation (NXS-AAAA-NNNN)
 public/
@@ -149,25 +206,36 @@ public/
   assets/css/   design system + feuilles par page
   assets/js/    app.js (chrome, API, composants) et scripts de page
   assets/img|media/  visuels SVG générés
-scripts/        génération d’assets, tests navigateur (CDP)
+scripts/        pg.mjs (start/stop/console/reset), pg-setup, pg-import, tests CDP
 tests/          tests API avec node:test
-data/           base SQLite et secret de session (générés)
+data/           base SQLite de secours, PostgreSQL local et secret de session
 ```
 
 ### Base de données
 
-`brands`, `categories`, `products`, `users`, `carts`, `cart_items`, `orders`,
-`order_items`, `order_events`, `reviews`, `coupons`, `newsletter`, `parts`.
+Le code applicatif écrit **un seul SQL** (celui de SQLite) ; `server/pg-sql.js`
+le traduit à la volée pour PostgreSQL (marqueurs `?` → `$1`, `AUTOINCREMENT` →
+identités, `INSERT OR IGNORE`, `MAX(a, b)` → `GREATEST(a, b)`, `strftime` →
+`to_char`…). Le schéma est créé automatiquement au premier démarrage.
+
+Tables : `brands`, `categories`, `products`, `users`, `carts`, `cart_items`,
+`orders`, `order_items`, `order_events`, `reviews`, `coupons`, `newsletter`,
+`parts`.
 
 Points notables :
 
 - Prix stockés sous forme d’entiers (centièmes de FCFA), jamais en flottants.
 - `cart_items` possède un index unique `(cart_id, product_id, config_hash)` pour
   fusionner les lignes identiques tout en distinguant les configurations sur mesure.
-- Chaque commande décrémente le stock dans une transaction `BEGIN IMMEDIATE` et
-  alimente `order_events` (source de la frise de suivi).
+- Chaque commande décrémente le stock dans une **transaction** (`BEGIN IMMEDIATE`
+  en SQLite, `BEGIN`/`COMMIT` en PostgreSQL) et alimente `order_events` (source
+  de la frise de suivi).
+- Une seule connexion PostgreSQL : les requêtes passent par une file d’attente,
+  ce qui évite les appels concurrents sur le même client.
+- `node scripts/pg-import.mjs` recopie une base SQLite existante (identifiants
+  conservés, séquences d’identité recalées).
 - 22 produits actifs — **uniquement** des Dell, HP et Lenovo —, 3 marques,
-  4 catégories et 37 composants pour le configurateur.
+  4 catégories et 38 composants pour le configurateur.
 
 | Catégorie | Exemples |
 | --- | --- |

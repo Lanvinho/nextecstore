@@ -3,14 +3,24 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "NextecStore — boutique en ligne d'ordinateurs Dell, HP et Lenovo, prix en FCFA, avec base de données SQLite.",
+  "description": "NextecStore — boutique en ligne d'ordinateurs Dell, HP et Lenovo, prix en FCFA, base PostgreSQL (ou SQLite en secours).",
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "test": "node --test tests/",
-    "assets": "node scripts/generate-assets.js"
+    "assets": "node scripts/generate-assets.js",
+    "e2e": "node scripts/e2e.mjs",
+    "db:start": "node scripts/pg.mjs start",
+    "db:stop": "node scripts/pg.mjs stop",
+    "db:status": "node scripts/pg.mjs status",
+    "db:console": "node scripts/pg.mjs console",
+    "db:import": "node scripts/pg-import.mjs",
+    "db:setup": "node scripts/pg-setup.mjs"
   },
   "engines": {
     "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

@@ -8,7 +8,7 @@ const ROOT = path.resolve(__dirname, '..');
 const PUBLIC = path.join(ROOT, 'public');
 const MEDIA = path.join(PUBLIC, 'media');
 
-const { db } = openDatabase(process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(ROOT, 'data', 'nextecstore.db'));
+const { db } = await openDatabase({ dbFile: process.env.DB_FILE ? path.resolve(process.env.DB_FILE) : path.join(ROOT, 'data', 'nextecstore.db') });
 
 const ACCENTS = ['#4f8cff', '#7c6cff', '#38bdf8', '#a78bfa', '#22d3ee', '#f472b6'];
 const ACCENTS_SOFT = ['#93c5fd', '#c4b5fd', '#7dd3fc', '#ddd6fe', '#a5f3fc', '#fbcfe8'];
@@ -361,10 +361,10 @@ function write(file, content) {
   fs.writeFileSync(file, content);
 }
 
-const products = db.prepare(`
+const products = await db.all(`
   SELECT p.slug, p.name, p.gallery, c.slug AS category
   FROM products p JOIN categories c ON c.id = p.category_id ORDER BY p.id
-`).all();
+`);
 
 let total = 0;
 products.forEach((product, index) => {
@@ -496,7 +496,7 @@ write(path.join(PUBLIC, 'assets', 'favicon.svg'), `<svg xmlns="http://www.w3.org
 
 write(path.join(PUBLIC, 'assets', 'placeholder.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600"><rect width="800" height="600" fill="#0b1424"/><text x="400" y="310" text-anchor="middle" fill="#4f8cff" font-family="sans-serif" font-size="24">NextecStore</text></svg>`);
 
-console.log(`Assets gÃ©nÃ©rÃ©s : ${total} visuels + hero + favicon.`);
-db.close();
+console.log(`Assets générés : ${total} visuels + hero + favicon.`);
+await db.close();
 
 

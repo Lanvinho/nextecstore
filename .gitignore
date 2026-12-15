@@ -1,4 +1,4 @@
-# Dépendances (le projet n’en utilise aucune, mais on garde l’ignore par principe)
+# Dépendances
 node_modules/
 
 # Base SQLite de développement et fichiers associés (recréés au démarrage)
@@ -7,6 +7,14 @@ data/*.db-shm
 data/*.db-wal
 data/.session-secret
 data/*.log
+
+# PostgreSQL local : binaires (~800 Mo), cluster et configuration
+data/pg/
+data/pgdb/
+data/postgres.json
+
+# Sauvegardes locales de travail
+data/_backup/
 
 # Secrets / configuration locale
 .env

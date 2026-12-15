@@ -1,4 +1,3 @@
-import { SCHEMA } from './schema.js';
 import { hashPassword } from './auth.js';
 
 /*
@@ -319,37 +318,41 @@ const coupons = [
   { code: 'PRO15', type: 'percent', value: 15, min: 2000000, description: '-15 % dès 2 000 000 FCFA d’achat' }
 ];
 
-export function initDatabase(db) {
-  db.exec(SCHEMA);
-  const count = db.prepare('SELECT COUNT(*) AS n FROM products').get().n;
+/**
+ * Crée les tables puis remplit la base si elle est vide.
+ * Le schéma est fourni par l’appelant (server/db.js) : SQLite l’exécute
+ * tel quel, PostgreSQL le traduit (server/pg-sql.js).
+ * @returns {Promise<boolean>} true si les données de démonstration ont été insérées
+ */
+export async function seedDatabase(db) {
+  const count = Number((await db.get('SELECT COUNT(*) AS n FROM products')).n);
   if (count > 0) return false;
 
-  const insertCategory = db.prepare('INSERT INTO categories (slug, name, description, image, sort_order) VALUES (?, ?, ?, ?, ?)');
   const categoryIds = {};
   for (const c of categories) {
-    const res = insertCategory.run(c.slug, c.name, c.description, `/media/categories/${c.image}.svg`, c.sort_order);
+    const res = await db.run('INSERT INTO categories (slug, name, description, image, sort_order) VALUES (?, ?, ?, ?, ?)',
+      c.slug, c.name, c.description, `/media/categories/${c.image}.svg`, c.sort_order);
     categoryIds[c.slug] = Number(res.lastInsertRowid);
   }
 
-  const insertBrand = db.prepare('INSERT INTO brands (slug, name, tagline) VALUES (?, ?, ?)');
   const brandIds = {};
   for (const b of brands) {
-    const res = insertBrand.run(b.slug, b.name, b.tagline);
+    const res = await db.run('INSERT INTO brands (slug, name, tagline) VALUES (?, ?, ?)', b.slug, b.name, b.tagline);
     brandIds[b.slug] = Number(res.lastInsertRowid);
   }
 
-  const insertProduct = db.prepare(`
+  const insertProduct = `
     INSERT INTO products (slug, name, brand_id, category_id, sku, price_cents, old_price_cents,
       short_description, description, image, gallery, specs, highlights, stock, rating, review_count,
       is_featured, is_new, warranty_months)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  `;
 
   const productIds = {};
   for (const p of products) {
     const gallery = [];
     for (let i = 1; i <= (p.images || 2); i++) gallery.push(`/media/products/${p.slug}-${i}.svg`);
-    const res = insertProduct.run(
+    const res = await db.run(insertProduct,
       p.slug, p.name, brandIds[p.brand], categoryIds[p.category], p.sku,
       p.price, p.old_price || null, p.short, p.description,
       `/media/products/${p.slug}-1.svg`, JSON.stringify(gallery), JSON.stringify(p.specs),
@@ -359,75 +362,76 @@ export function initDatabase(db) {
     productIds[p.slug] = Number(res.lastInsertRowid);
   }
 
-  const insertReview = db.prepare('INSERT INTO reviews (product_id, author, rating, title, body, verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
   const now = Date.now();
   let offset = 0;
   for (const [slug, list] of Object.entries(reviewsSeed)) {
     for (const r of list) {
       offset += 86400000 * 3;
-      insertReview.run(productIds[slug], r.author, r.rating, r.title, r.body, r.verified || 0,
+      await db.run('INSERT INTO reviews (product_id, author, rating, title, body, verified, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        productIds[slug], r.author, r.rating, r.title, r.body, r.verified || 0,
         new Date(now - offset).toISOString().replace('T', ' ').slice(0, 19));
     }
   }
 
-  const insertPart = db.prepare('INSERT INTO parts (role, slug, name, brand, price_cents, specs, meta, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
   for (const part of parts) {
     // Les tarifs sont exprimés en FCFA : on stocke des centièmes (× 100) comme pour les produits.
-    insertPart.run(part.role, part.slug, part.name, part.brand, part.price * 100, JSON.stringify(part.specs), JSON.stringify(part.meta), part.sort);
+    await db.run('INSERT INTO parts (role, slug, name, brand, price_cents, specs, meta, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      part.role, part.slug, part.name, part.brand, part.price * 100, JSON.stringify(part.specs), JSON.stringify(part.meta), part.sort);
   }
 
-  const insertCoupon = db.prepare('INSERT INTO coupons (code, type, value, min_subtotal_cents, description) VALUES (?, ?, ?, ?, ?)');
-  for (const c of coupons) insertCoupon.run(c.code, c.type, c.value, c.min, c.description);
+  for (const c of coupons) {
+    await db.run('INSERT INTO coupons (code, type, value, min_subtotal_cents, description) VALUES (?, ?, ?, ?, ?)',
+      c.code, c.type, c.value, c.min, c.description);
+  }
 
-  const insertUser = db.prepare('INSERT INTO users (email, password_hash, first_name, last_name, phone, role) VALUES (?, ?, ?, ?, ?, ?)');
-  insertUser.run('admin@nextecstore.com', hashPassword('Admin1234!'), 'Admin', 'NextecStore', '+225 07 08 09 10 11', 'admin');
-  const demoId = Number(insertUser.run('demo@nextecstore.com', hashPassword('Demo1234!'), 'Camille', 'Kouassi', '+225 07 12 34 56 78', 'customer').lastInsertRowid);
+  await db.run('INSERT INTO users (email, password_hash, first_name, last_name, phone, role) VALUES (?, ?, ?, ?, ?, ?)',
+    'admin@nextecstore.com', hashPassword('Admin1234!'), 'Admin', 'NextecStore', '+225 07 08 09 10 11', 'admin');
+  const demoId = Number((await db.run('INSERT INTO users (email, password_hash, first_name, last_name, phone, role) VALUES (?, ?, ?, ?, ?, ?)',
+    'demo@nextecstore.com', hashPassword('Demo1234!'), 'Camille', 'Kouassi', '+225 07 12 34 56 78', 'customer')).lastInsertRowid);
 
   const ts = (days) => new Date(now - 86400000 * days).toISOString().replace('T', ' ').slice(0, 19);
 
-  const order1 = Number(db.prepare(`
+  const insertOrder = `
     INSERT INTO orders (number, user_id, email, first_name, last_name, phone, address, postal_code, city,
       shipping_method, shipping_cents, subtotal_cents, discount_cents, total_cents, coupon_code, payment_method,
       status, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('NXS-2025-1042', demoId, 'demo@nextecstore.com', 'Camille', 'Kouassi', '+225 07 12 34 56 78',
+  `;
+
+  const order1 = Number((await db.run(insertOrder,
+    'NXS-2025-1042', demoId, 'demo@nextecstore.com', 'Camille', 'Kouassi', '+225 07 12 34 56 78',
     'Riviera 3, rue des Jardins', '00225', 'Abidjan', 'pickup', 0, 1699000, 0, 1699000, null, 'mobile', 'delivered',
-    ts(21), ts(16)).lastInsertRowid);
+    ts(21), ts(16))).lastInsertRowid);
 
-  const getOrderItem = db.prepare('SELECT id, name, sku, image, price_cents FROM products WHERE slug = ?');
   for (const slug of ['lenovo-thinkpad-x1-carbon-g12']) {
-    const prod = getOrderItem.get(slug);
-    db.prepare('INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?, ?, 1)')
-      .run(order1, prod.id, prod.name, prod.sku, prod.image, prod.price_cents);
+    const prod = await db.get('SELECT id, name, sku, image, price_cents FROM products WHERE slug = ?', slug);
+    await db.run('INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?, ?, 1)',
+      order1, prod.id, prod.name, prod.sku, prod.image, prod.price_cents);
   }
-  const insertEvent = db.prepare('INSERT INTO order_events (order_id, status, message, created_at) VALUES (?, ?, ?, ?)');
-  insertEvent.run(order1, 'pending', 'Commande enregistrée', ts(21));
-  insertEvent.run(order1, 'paid', 'Paiement mobile confirmé', ts(21));
-  insertEvent.run(order1, 'shipped', 'Colis expédié — suivi 6A12NXS4589', ts(18));
-  insertEvent.run(order1, 'delivered', 'Colis livré', ts(16));
+  const insertEvent = 'INSERT INTO order_events (order_id, status, message, created_at) VALUES (?, ?, ?, ?)';
+  await db.run(insertEvent, order1, 'pending', 'Commande enregistrée', ts(21));
+  await db.run(insertEvent, order1, 'paid', 'Paiement mobile confirmé', ts(21));
+  await db.run(insertEvent, order1, 'shipped', 'Colis expédié — suivi 6A12NXS4589', ts(18));
+  await db.run(insertEvent, order1, 'delivered', 'Colis livré', ts(16));
 
-  const order2 = Number(db.prepare(`
-    INSERT INTO orders (number, user_id, email, first_name, last_name, phone, address, postal_code, city,
-      shipping_method, shipping_cents, subtotal_cents, discount_cents, total_cents, coupon_code, payment_method,
-      status, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run('NXS-2025-1178', demoId, 'demo@nextecstore.com', 'Camille', 'Kouassi', '+225 07 12 34 56 78',
+  const order2 = Number((await db.run(insertOrder,
+    'NXS-2025-1178', demoId, 'demo@nextecstore.com', 'Camille', 'Kouassi', '+225 07 12 34 56 78',
     'Riviera 3, rue des Jardins', '00225', 'Abidjan', 'express', 350000, 1399000, 139900, 1335000, 'BIENVENUE10', 'mobile', 'shipped',
-    ts(3), ts(2)).lastInsertRowid);
+    ts(3), ts(2))).lastInsertRowid);
 
   for (const [slug, qty] of [['lenovo-legion-slim-5', 1]]) {
-    const prod = getOrderItem.get(slug);
-    db.prepare('INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(order2, prod.id, prod.name, prod.sku, prod.image, prod.price_cents, qty);
+    const prod = await db.get('SELECT id, name, sku, image, price_cents FROM products WHERE slug = ?', slug);
+    await db.run('INSERT INTO order_items (order_id, product_id, name, sku, image, unit_price_cents, quantity) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      order2, prod.id, prod.name, prod.sku, prod.image, prod.price_cents, qty);
   }
-  insertEvent.run(order2, 'pending', 'Commande enregistrée', ts(3));
-  insertEvent.run(order2, 'paid', 'Paiement mobile confirmé', ts(3));
-  insertEvent.run(order2, 'shipped', 'Colis expédié — suivi 6A12NXS7821', ts(2));
+  await db.run(insertEvent, order2, 'pending', 'Commande enregistrée', ts(3));
+  await db.run(insertEvent, order2, 'paid', 'Paiement mobile confirmé', ts(3));
+  await db.run(insertEvent, order2, 'shipped', 'Colis expédié — suivi 6A12NXS7821', ts(2));
 
-  db.prepare("UPDATE orders SET tracking_number = '6A12NXS7821' WHERE id = ?").run(order2);
-  db.prepare("UPDATE orders SET tracking_number = '6A12NXS4589' WHERE id = ?").run(order1);
+  await db.run("UPDATE orders SET tracking_number = '6A12NXS7821' WHERE id = ?", order2);
+  await db.run("UPDATE orders SET tracking_number = '6A12NXS4589' WHERE id = ?", order1);
 
-  db.prepare('INSERT INTO newsletter (email) VALUES (?)').run('camille.kouassi@example.com');
+  await db.run('INSERT INTO newsletter (email) VALUES (?)', 'camille.kouassi@example.com');
 
   return true;
 }

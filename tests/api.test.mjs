@@ -13,6 +13,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 process.env.NODE_ENV = 'test';
+// Toujours SQLite pour les tests : base temporaire, jamais la base de démonstration.
+process.env.DATABASE_URL = '';
+process.env.DATABASE_FILE = 'off';
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nextecstore-test-'));
 // Base et secret isolés : les données de démonstration du projet restent intactes.
@@ -20,7 +23,9 @@ process.env.DB_FILE = path.join(tmpDir, 'test.db');
 process.env.SECRET_FILE = path.join(tmpDir, '.session-secret');
 
 // Les fichiers publics/ sont toujours résolus depuis la racine du projet.
-const { server, db } = await import('../server/index.js');
+const { server, getDb, ready } = await import('../server/index.js');
+await ready;
+const db = getDb();
 
 let base;
 let adminCookie = '';
@@ -33,7 +38,7 @@ before(async () => {
 
 after(async () => {
   await new Promise((resolve) => server.close(resolve));
-  try { db.close(); } catch { /* ignore */ }
+  try { await db.close(); } catch { /* ignore */ }
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
@@ -57,11 +62,11 @@ async function call(method, url, { body, cookie } = {}) {
 /** Concatène les cookies nécessaires (panier + session) dans une seule en-tête. */
 const jar = (...sets) => sets.flat().filter(Boolean).join('; ');
 
-const productBySlug = (slug) => db.prepare('SELECT id, price_cents, stock FROM products WHERE slug = ?').get(slug);
+const productBySlug = (slug) => db.get('SELECT id, price_cents, stock FROM products WHERE slug = ?', slug);
 
 /** Rend une quantité en stock confortable pour tester sans dépendre du stock de démo. */
-const ensureStock = (slug, stock = 20) => {
-  db.prepare('UPDATE products SET stock = MAX(stock, ?) WHERE slug = ?').run(stock, slug);
+const ensureStock = async (slug, stock = 20) => {
+  await db.run('UPDATE products SET stock = MAX(stock, ?) WHERE slug = ?', stock, slug);
   return productBySlug(slug);
 };
 
@@ -200,7 +205,7 @@ test('Configurateur : incompatibilités détectées (socket et alimentation)', a
 /* --------------------------------- Panier --------------------------------- */
 
 test('Panier : ajout, quantité, code promo et suppression', async () => {
-  const laptop = ensureStock('lenovo-ideapad-slim-5');
+  const laptop = await ensureStock('lenovo-ideapad-slim-5');
   const added = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: 2 } });
   assert.equal(added.status, 201);
   const cookie = jar(added.cookies);
@@ -231,7 +236,7 @@ test('Panier : ajout, quantité, code promo et suppression', async () => {
 test('Panier : produit inconnu ou stock insuffisant refusé', async () => {
   const unknown = await call('POST', '/api/cart/items', { body: { productId: 999999, quantity: 1 } });
   assert.equal(unknown.status, 404);
-  const laptop = productBySlug('lenovo-ideapad-slim-5');
+  const laptop = await productBySlug('lenovo-ideapad-slim-5');
   const tooMany = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: laptop.stock + 1 } });
   assert.equal(tooMany.status, 409);
 });
@@ -268,7 +273,7 @@ const validCustomer = {
 };
 
 test('Commande : création, stock décrémenté, suivi et confidentialité', async () => {
-  const product = ensureStock('hp-spectre-x360-14');
+  const product = await ensureStock('hp-spectre-x360-14');
   const cart = await call('POST', '/api/cart/items', { body: { productId: product.id, quantity: 2 } });
   const cookie = jar(cart.cookies);
 
@@ -285,7 +290,7 @@ test('Commande : création, stock décrémenté, suivi et confidentialité', asy
   assert.equal(o.status, 'paid');
   assert.ok(o.events.length >= 2);
 
-  const after = db.prepare('SELECT stock FROM products WHERE id = ?').get(product.id).stock;
+  const after = (await db.get('SELECT stock FROM products WHERE id = ?', product.id)).stock;
   assert.equal(after, product.stock - 2, 'stock décrémenté');
 
   const emptied = await call('GET', '/api/cart', { cookie });
@@ -300,7 +305,7 @@ test('Commande : création, stock décrémenté, suivi et confidentialité', asy
 });
 
 test('Commande : données invalides rejetées avec détail des champs', async () => {
-  const laptop = ensureStock('lenovo-ideapad-slim-5');
+  const laptop = await ensureStock('lenovo-ideapad-slim-5');
   const cart = await call('POST', '/api/cart/items', { body: { productId: laptop.id, quantity: 1 } });
   const res = await call('POST', '/api/orders', {
     cookie: jar(cart.cookies),
@@ -411,8 +416,8 @@ test('Admin : validation des entrées (statut et e-mail)', async () => {
 });
 
 test('Admin : création, modification et retrait d’un produit', async () => {
-  const categories = db.prepare('SELECT id FROM categories ORDER BY id LIMIT 1').get();
-  const brands = db.prepare('SELECT id FROM brands ORDER BY id LIMIT 1').get();
+  const categories = await db.get('SELECT id FROM categories ORDER BY id LIMIT 1');
+  const brands = await db.get('SELECT id FROM brands ORDER BY id LIMIT 1');
   const created = await call('POST', '/api/admin/products', {
     cookie: adminCookie,
     body: {

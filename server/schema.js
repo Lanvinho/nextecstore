@@ -1,3 +1,6 @@
+// Schéma SQLite de NextecStore (source de vérité).
+// PostgreSQL est aussi pris en charge : server/pg-sql.js traduit ce schéma
+// (types, identités, contraintes) et server/db.js choisit le moteur.
 export const SCHEMA = `
 PRAGMA foreign_keys = ON;
 
