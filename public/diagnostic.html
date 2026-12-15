@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Diagnostic NextecStore</title>
+  <link rel="icon" href="/assets/favicon.png" type="image/png" sizes="64x64">
+  <style>
+    :root { color-scheme: dark; --bg:#070b14; --card:#0e1626; --border:#22314d; --text:#e6ecf7; --muted:#93a3bd; --ok:#34d399; --ko:#f87171; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.55 "Segoe UI", system-ui, sans-serif; padding: 2rem 1rem 4rem; }
+    main { max-width: 900px; margin: 0 auto; }
+    h1 { font-size: 1.6rem; margin: 0 0 .3rem; }
+    p.lead { color: var(--muted); margin-top: 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.1rem 1.25rem; margin-top: 1rem; }
+    table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+    td { padding: .45rem .3rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    td:first-child { color: var(--muted); width: 38%; }
+    .ok { color: var(--ok); font-weight: 700; }
+    .ko { color: var(--ko); font-weight: 700; }
+    code { font-family: Consolas, monospace; font-size: .86rem; word-break: break-all; }
+    .preview { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+    .preview img { width: 72px; height: 72px; border-radius: 14px; border: 1px solid var(--border); background: transparent; }
+    .verdict-bad { border-color: #7f1d1d; background: #1c0d0f; }
+    .verdict-good { border-color: #14532d; background: #0a1b12; }
+    button { background: #2563eb; color: #fff; border: 0; border-radius: 10px; padding: .6rem 1rem; font: inherit; font-weight: 600; cursor: pointer; }
+    button.ghost { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Diagnostic de l’installation NextecStore</h1>
+  <p class="lead">Cette page compare ce que votre navigateur reçoit réellement avec la version enregistrée sur le disque. Ouvrez-la dans la fenêtre où vous voyez les anciens prix.</p>
+
+  <section class="card" id="verdict"><h2 style="margin:0;font-size:1.1rem">Analyse en cours…</h2></section>
+
+  <section class="card">
+    <h3 style="margin-top:0;font-size:1rem">Ce que votre navigateur reçoit</h3>
+    <table id="checks"></table>
+  </section>
+
+  <section class="card">
+    <h3 style="margin-top:0;font-size:1rem">Aperçu</h3>
+    <div class="preview">
+      <img id="ico" alt="Favicon NextecStore" src="/assets/favicon.png">
+      <img id="hero" alt="Visuel NextecStore" src="/assets/img/hero-laptop.svg">
+      <div>
+        <div style="font-weight:700">Exemples de prix renvoyés par le serveur</div>
+        <ul id="samples" style="margin:.3rem 0 0;padding-left:1.1rem;color:var(--muted)"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h3 style="margin-top:0;font-size:1rem">Agir</h3>
+    <p style="margin-top:0;color:var(--muted)">Si l’analyse détecte des fichiers périmés, rechargez sans le cache. Sinon, c’est une autre fenêtre ou un autre serveur qui est affiché : vérifiez l’adresse exacte dans la barre.</p>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+      <button id="reload">Recharger sans cache</button>
+      <button class="ghost" id="copy">Copier le rapport</button>
+    </div>
+  </section>
+</main>
+<script type="module">
+  const rows = document.getElementById('checks');
+  const report = [];
+  const add = (label, ok, detail) => {
+    report.push(`${ok === null ? '·' : ok ? 'OK ' : 'KO '} ${label} — ${detail}`);
+    rows.insertAdjacentHTML('beforeend', `<tr><td>${label}</td><td><span class="${ok === null ? '' : ok ? 'ok' : 'ko'}">${ok === null ? '—' : ok ? 'OK' : 'À CORRIGER'}</span> · ${detail}</td></tr>`);
+  };
+  const noCache = { cache: 'no-store' };
+
+  async function text(url) {
+    const res = await fetch(url, { cache: 'no-store' });
+    return { res, body: await res.text() };
+  }
+
+  try {
+    const app = await text('/assets/js/app.js?' + Date.now());
+    add('Script /assets/js/app.js', app.body.includes("currency: 'XOF'"), app.body.includes("currency: 'XOF'") ? 'prix en FCFA' : app.body.includes("currency: 'EUR'") ? 'ancienne version (euros)' : 'inattendu');
+
+    const home = await text('/?' + Date.now());
+    const hasNextec = home.body.includes('NextecStore');
+    const hasNova = /novatech/i.test(home.body);
+    add('Page d’accueil', hasNextec && !hasNova, `${hasNextec ? 'NextecStore présent' : 'NextecStore absent'} · ${hasNova ? 'NOVA TECH encore présent' : 'aucune trace de NOVA TECH'}`);
+    if (hasNova) {
+      const snippet = home.body.match(/.{0,60}novatech.{0,60}/i)?.[0] || '';
+      add('Extrait', false, `<code>${snippet.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))}</code>`);
+    }
+
+    const prods = await fetch('/api/products?perPage=1', noCache).then((r) => r.json());
+    const price = prods.items?.[0]?.price ?? 0;
+    const xof = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }).format(price / 100);
+    const eur = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 2 }).format(price / 100);
+    add('Formatage des prix', true, `1 000 FCFA s’affiche « ${new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }).format(100000 / 100)} » · exemple serveur : <code>${xof}</code> (et non <code>${eur}</code>)`);
+
+    const brands = [];
+    for (const q of ['', '&brand=hp', '&brand=lenovo']) {
+      const list = await fetch('/api/products?perPage=1' + q, noCache).then((r) => r.json());
+      list.items?.forEach((p) => p.brand?.name && brands.push(p.brand.name));
+    }
+    const total = prods.total ?? prods.stats?.products;
+    add('Catalogue API', total === 22, `${total} produits · marques renvoyées : ${[...new Set(brands)].join(', ')}`);
+
+    const t0 = performance.now();
+    await fetch('/assets/css/styles.css?' + Date.now(), noCache);
+    add('Latence réseau', true, `${Math.round(performance.now() - t0)} ms`);
+
+    const sw = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistrations() : [];
+    add('Service worker', sw.length === 0, sw.length ? `${sw.length} enregistrement(s) — source de cache possible` : 'aucun (rien ne met le site en cache côté navigateur)');
+
+    const bad = report.filter((r) => r.startsWith('KO'));
+    const verdict = document.getElementById('verdict');
+    verdict.className = 'card ' + (bad.length ? 'verdict-bad' : 'verdict-good');
+    verdict.innerHTML = bad.length
+      ? `<h2 style="margin:0 0 .4rem;font-size:1.1rem">Ce navigateur reçoit des fichiers périmés</h2><p style="margin:0;color:var(--muted)">Rechargez sans cache (bouton ci-dessous ou Ctrl+F5) puis rouvrez cette page. Si le problème persiste, videz les données de site.</p>`
+      : `<h2 style="margin:0 0 .4rem;font-size:1.1rem">Ce navigateur reçoit la bonne version NextecStore en FCFA</h2><p style="margin:0;color:var(--muted)">Adresse analysée : <code>${location.origin}</code>. Si une autre fenêtre affiche encore l’ancien site, elle pointe vers une adresse ou un serveur différent (ancien onglet, fichier ouvert en double-clic, autre port).</p>`;
+
+    document.getElementById('samples').innerHTML = (prods.items || []).slice(0, 3).map((p) => `<li>${p.name} — <code>${xof}</code></li>`).join('');
+  } catch (err) {
+    add('Erreur', false, err.message);
+  }
+
+  document.getElementById('reload').onclick = () => location.reload(true);
+  document.getElementById('copy').onclick = async () => {
+    const txt = [`Adresse : ${location.href}`, `Navigateur : ${navigator.userAgent}`, '', ...report].join('\n');
+    try { await navigator.clipboard.writeText(txt); document.getElementById('copy').textContent = 'Rapport copié ✓'; } catch { prompt('Copiez le rapport :', txt); }
+  };
+</script>
+</body>
+</html>

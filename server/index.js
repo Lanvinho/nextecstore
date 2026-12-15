@@ -653,7 +653,8 @@ const PAGES = {
   '/admin': 'admin.html',
   '/mentions-legales': 'mentions-legales.html',
   '/cgv': 'cgv.html',
-  '/contact': 'contact.html'
+  '/contact': 'contact.html',
+  '/diagnostic': 'diagnostic.html'
 };
 
 async function serveFile(res, filePath, req, { cache = false } = {}) {
@@ -661,12 +662,29 @@ async function serveFile(res, filePath, req, { cache = false } = {}) {
     const stat = await fsp.stat(filePath);
     if (!stat.isFile()) throw new Error('not a file');
     const ext = path.extname(filePath).toLowerCase();
+    const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+    const lastModified = new Date(Math.floor(stat.mtimeMs / 1000) * 1000);
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Content-Length': stat.size,
-      'Cache-Control': cache ? 'public, max-age=86400' : 'no-cache',
+      'Last-Modified': lastModified.toUTCString(),
+      ETag: etag,
+      // Pages et scripts sont revalidés à chaque visite : un cache long affichait
+      // l’ancienne marque et les anciens prix après une mise à jour.
+      'Cache-Control': cache ? 'public, max-age=300, stale-while-revalidate=3600' : 'no-cache',
       'X-Content-Type-Options': 'nosniff'
     };
+    const ifNoneMatch = req.headers['if-none-match'];
+    const ifModifiedSince = req.headers['if-modified-since'];
+    const unchanged = ifNoneMatch
+      ? ifNoneMatch.split(',').map((v) => v.trim()).includes(etag)
+      : ifModifiedSince
+        ? lastModified.getTime() <= Date.parse(ifModifiedSince)
+        : false;
+    if (unchanged) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    headers['Content-Length'] = stat.size;
     if (req.method === 'HEAD') {
       res.writeHead(200, headers);
       return res.end();

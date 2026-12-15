@@ -164,7 +164,7 @@ export function toast(message, type = 'info', timeout = 4200) {
 }
 
 /* -------------------------------- Header --------------------------------- */
-const LOGO = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><linearGradient id="lg-${Math.random().toString(36).slice(2, 7)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient></defs><rect width="48" height="48" rx="13" fill="#0b1424" stroke="#22314d"/><path d="M14 35V15l20 18V15" stroke="url(#lg-a)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round" fill="none" stroke="#5b93ff"/><circle cx="34" cy="14" r="2.6" fill="#22d3ee"/></svg>`;
+const LOGO = `<svg viewBox="0 0 48 48" fill="none" aria-hidden="true" focusable="false"><defs><linearGradient id="lg-${Math.random().toString(36).slice(2, 7)}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#7c6cff"/></linearGradient></defs><rect width="48" height="48" rx="13" fill="#0b1424" stroke="#22314d"/><path d="M14 34V14l20 20V14" stroke="#5b93ff" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="34" cy="14" r="2.6" fill="#22d3ee"/></svg>`;
 
 const NAV = [
   { href: '/catalogue', label: 'Catalogue' },
