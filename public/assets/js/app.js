@@ -19,7 +19,7 @@ export const euros = (cents) => new Intl.NumberFormat('fr-FR', {
   currency: 'XOF',
   minimumFractionDigits: 0,
   maximumFractionDigits: 0
-}).format(Math.round((Number(cents) || 0) / 100));
+}).format(Math.round(Number(cents) || 0));
 
 export const dateFr = (value, { time = false } = {}) => {
   if (!value) return '—';
